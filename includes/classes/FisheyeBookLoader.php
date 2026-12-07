@@ -20,23 +20,12 @@ class FisheyeBookLoader {
 	/** Seconds into a request after which the Open Library details of books just made are left for the Book Details page (the web server gives up at 150). */
 	public const DETAILS_STOP_AFTER = 60;
 
-	/** @var resource|false|null the press lock, held to the end of the request once taken */
-	private static $pressLock = null;
-
 	/**
-	 * Take the press lock: one loading press at a time. A press that takes a few seconds gets pressed again, the browser
-	 * abandons the first and sends another - and PHP carries on with every one of them, so three or four runs of the same
-	 * press were each making the contact and the book. Held to the end of the request (taking it twice in one request is
-	 * harmless), so a later run starts only after the earlier one has finished and finds what it made.
+	 * Take the press lock (see FisheyePress, which every POST to a fisheyemedia page now takes at the start of the
+	 * request): kept so the loaders that name it keep working, and harmless when the lock is already held.
 	 */
 	public static function lockPress(): void {
-		if( self::$pressLock === null ) {
-			ignore_user_abort( true );
-			self::$pressLock = @fopen( sys_get_temp_dir().'/fisheyemedia_press.lock', 'c' );
-			if( self::$pressLock ) {
-				flock( self::$pressLock, LOCK_EX );
-			}
-		}
+		FisheyePress::lock();
 	}
 
 	/**

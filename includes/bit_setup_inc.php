@@ -27,6 +27,9 @@ if( !$gBitSystem->isPackageActive( 'fisheye' ) ) {
 
 if( $gBitSystem->isPackageActive( 'fisheyemedia' ) ) {
 
+	// One press at a time: a POST to any fisheyemedia page waits for an earlier one to finish, so a press pressed twice (or abandoned by the browser, which PHP ignores) cannot make the same thing twice.
+	\Bitweaver\Fisheyemedia\FisheyePress::lockIfPost();
+
 	global $gBitSmarty;
 	// {foreach ''|library_entries as $entry} in the menu: the top-level galleries the viewer can open, alphabetically ('title', 'url').
 	$gBitSmarty->registerPlugin( 'modifier', 'library_entries', [ \Bitweaver\Fisheyemedia\FisheyeLibraryMenu::class, 'entries' ] );
