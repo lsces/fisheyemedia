@@ -9,7 +9,11 @@
 		{else}
 			<a title="{tr}Load Seasons{/tr}" href="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_program.php?gallery_id={$gContent->mGalleryId}">{biticon ipackage="icons" iname="bwfm-tv-load" iexplain="Load Seasons"}</a>
 			{if $gBitUser->hasPermission( 'p_fisheye_admin' )}
-				<a title="{tr}TV not loaded yet: new shows, seasons and episodes on the disk{/tr}" href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php">{biticon ipackage="icons" iname="edit-find" iexplain="TV not loaded yet"}</a>
+				{if is_a( $gContent, '\\Bitweaver\\Fisheyemedia\\FisheyeProgram' ) && $gContent->isLocal()}
+					<a title="{tr}Local Videos not loaded yet: new series and episodes on the disk{/tr}" href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php?local=1">{biticon ipackage="icons" iname="edit-find" iexplain="Local Videos not loaded yet"}</a>
+				{else}
+					<a title="{tr}TV not loaded yet: new shows, seasons and episodes on the disk{/tr}" href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php">{biticon ipackage="icons" iname="edit-find" iexplain="TV not loaded yet"}</a>
+				{/if}
 			{/if}
 		{/if}
 		<a title="{tr}Edit{/tr}" href="{$smarty.const.FISHEYE_PKG_URL}edit.php?gallery_id={$gContent->mGalleryId}">{biticon ipackage="icons" iname="edit"  iexplain="Edit"}</a>

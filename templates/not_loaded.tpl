@@ -8,7 +8,7 @@
 	</div>
 
 	<div class="body">
-		<p>{tr}Checked{/tr} {$report.programs} {tr}shows and{/tr} {$report.seasonsChecked} {tr}registered seasons against the disk in{/tr} {$report.seconds} {tr}seconds. Nothing is changed here: each row links to the page that loads it.{/tr} <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}show_clashes.php">{tr}Shows held twice{/tr}</a> | {if $local}<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php">{tr}TV not loaded yet{/tr}</a>{else}<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php?local=1">{tr}Local Videos not loaded yet{/tr}</a>{/if}</p>
+		<p>{tr}Checked{/tr} {$report.programs} {tr}shows and{/tr} {$report.seasonsChecked} {tr}registered seasons against the disk in{/tr} {$report.seconds} {tr}seconds. Nothing is changed here: each row links to the page that loads it.{/tr} <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}show_clashes.php">{tr}Shows held twice{/tr}</a></p>
 		{if !$report.total}
 			<div class="alert alert-success"><p>{tr}Everything on the disk is loaded.{/tr}</p></div>
 		{/if}
