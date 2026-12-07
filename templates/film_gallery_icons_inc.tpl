@@ -9,6 +9,9 @@
 		{if $gContent->getTitle() eq 'Local Videos'}
 			<a title="{tr}Load Local Videos{/tr}" href="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_local.php">{biticon ipackage="icons" iname="bwfm-film-load" iexplain="Load Local Videos"}</a>
 			<a title="{tr}Load Local Shows{/tr}" href="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_program.php?local=1">{biticon ipackage="icons" iname="bwfm-tv-load" iexplain="Load Local Shows"}</a>
+			{if $gBitUser->hasPermission( 'p_fisheye_admin' )}
+				<a title="{tr}Local Videos not loaded yet: new series and episodes on the disk{/tr}" href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php?local=1">{biticon ipackage="icons" iname="edit-find" iexplain="Local Videos not loaded yet"}</a>
+			{/if}
 		{/if}
 		{* An artist's nested "Videos" gallery holds music videos: they are loaded from the artist's Videos/ folder
 		   (load_video.php, given the artist's gallery), not from the film library. An album's "<album> - Videos"

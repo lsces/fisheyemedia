@@ -26,21 +26,30 @@ class FisheyeNotLoaded {
 	public const EXTENSIONS = [ 'mkv', 'mp4', 'm4v', 'avi' ];
 
 	/**
-	 * Run the four tests over every TV show.
+	 * Run the tests over every TV show, or (with $pLocal) over every series in the Local Videos library: the two are separate areas of work.
 	 *
 	 * @return array{shows:list<array>,renamed:list<array>,duplicates:list<array>,shared:list<array>,seasons:list<array>,episodes:list<array>,noFolder:list<array>,programs:int,seasonsChecked:int,total:int,seconds:float}
 	 */
-	public static function tvReport(): array {
+	public static function tvReport( bool $pLocal = false ): array {
 		global $gBitDb, $gBitSystem;
 		$started = microtime( true );
 		$report = [ 'shows' => [], 'renamed' => [], 'seasons' => [], 'episodes' => [], 'noFolder' => [], 'duplicates' => [], 'shared' => [], 'programs' => 0, 'seasonsChecked' => 0, 'seconds' => 0.0 ];
 		$folders = [];
+		$scopeIds = [];
 
-		// A folder under a TV Shows root with no program of that title.
+		// A folder under a TV Shows root (or, for Local Videos, a series folder) with no program of that title.
+		$roots = [];
+		if( $pLocal ) {
+			$localRoot = \Bitweaver\Liberty\mime_film_get_storage_root();
+			$roots[] = $localRoot !== '' ? $localRoot.FisheyeProgram::LOCAL_FOLDER.'/' : '';
+		} else {
+			foreach( [ 'fisheye_tvshow_storage_root_am', 'fisheye_tvshow_storage_root_nz' ] as $configKey ) {
+				$root = $gBitSystem->getConfig( $configKey, '' );
+				$roots[] = $root ? rtrim( $root, '/' ).'/TV Shows/' : '';
+			}
+		}
 		$seen = [];
-		foreach( [ 'fisheye_tvshow_storage_root_am', 'fisheye_tvshow_storage_root_nz' ] as $configKey ) {
-			$root = $gBitSystem->getConfig( $configKey, '' );
-			$showsDir = $root ? rtrim( $root, '/' ).'/TV Shows/' : '';
+		foreach( $roots as $showsDir ) {
 			$real = $showsDir ? realpath( $showsDir ) : false;
 			if( !$real || isset( $seen[$real] ) ) {
 				continue;
@@ -48,6 +57,10 @@ class FisheyeNotLoaded {
 			$seen[$real] = true;
 			foreach( scandir( $showsDir ) as $entry ) {
 				if( $entry[0] === '.' || !is_dir( $showsDir.$entry ) ) {
+					continue;
+				}
+				// A Local Videos folder is a series only when most of its files are tagged SnnEnn (load_program.php's test); the rest are loaded as films.
+				if( $pLocal && !self::isSeriesFolder( $showsDir.$entry ) ) {
 					continue;
 				}
 				$folders[] = $entry;
@@ -68,11 +81,17 @@ class FisheyeNotLoaded {
 			 LEFT JOIN `".BIT_DB_PREFIX."fisheye_gallery` g ON g.`content_id` = lc.`content_id`
 			 WHERE lc.`content_type_guid` = 'fisheyeprogram' ORDER BY lc.`title`" ) ?: [];
 		foreach( $programs as $program ) {
-			$report['programs']++;
 			$title = (string)$program['title'];
 			$programId = (int)$program['content_id'];
 			$galleryId = (int)$program['gallery_id'];
 			$where = FisheyeProgram::locateShowFolder( $title );
+			$isLocal = $where['root'] !== '' && FisheyeProgram::isLocalBase( $where['base'] );
+			// The two libraries are separate areas of work: each page reports only its own shows.
+			if( $isLocal !== $pLocal || ( $pLocal && $where['root'] === '' ) ) {
+				continue;
+			}
+			$scopeIds[$programId] = true;
+			$report['programs']++;
 			$showDir = $where['root'].$where['base'].'/'.$title.'/';
 			if( $where['root'] === '' || !is_dir( $showDir ) ) {
 				// A folder of the same name apart from punctuation or spacing is a rename (Plex ignores those too), not a lost show.
@@ -144,6 +163,9 @@ class FisheyeNotLoaded {
 				 WHERE x.`item` = ? AND x.`xkey` = ? AND x.`end_date` IS NULL AND lc.`content_type_guid` = 'fisheyeprogram' ORDER BY lc.`content_id`", [ $dupe['item'], $dupe['xkey'] ] ) ?: [];
 			// The same pair usually shares several ids (TMDB and IMDb): one row for the pair, listing the ids they share.
 			$pairKey = implode( ',', array_map( fn( $t ) => (int)$t['content_id'], $titles ) );
+			if( !array_filter( $titles, fn( $t ) => isset( $scopeIds[(int)$t['content_id']] ) ) ) {
+				continue;
+			}
 			if( !isset( $report['duplicates'][$pairKey] ) ) {
 				$report['duplicates'][$pairKey] = [ 'ids' => [], 'programs' => $titles ];
 			}
@@ -156,12 +178,28 @@ class FisheyeNotLoaded {
 			 JOIN `".BIT_DB_PREFIX."liberty_content` lc ON lc.`content_id` = m.`item_content_id` AND lc.`content_type_guid` IN ( 'fisheyeseason', 'fisheyesection' )
 			 JOIN `".BIT_DB_PREFIX."liberty_content` g ON g.`content_id` = m.`gallery_content_id` AND g.`content_type_guid` IN ( 'fisheyeprogram', 'fisheyecourse' )
 			 GROUP BY m.`item_content_id`, lc.`title` HAVING COUNT(*) > 1" ) ?: [] as $shared ) {
-			$report['shared'][] = [ 'content_id' => (int)$shared['item_content_id'], 'title' => (string)$shared['title'] ];
+			$holders = array_map( 'intval', $gBitDb->getCol( "SELECT `gallery_content_id` FROM `".BIT_DB_PREFIX."fisheye_gallery_image_map` WHERE `item_content_id` = ?", [ (int)$shared['item_content_id'] ] ) ?: [] );
+			if( array_intersect( $holders, array_keys( $scopeIds ) ) ) {
+				$report['shared'][] = [ 'content_id' => (int)$shared['item_content_id'], 'title' => (string)$shared['title'] ];
+			}
 		}
 		$report['renamed'] = array_values( $report['renamed'] );
 		$report['total'] = count( $report['shows'] ) + count( $report['renamed'] ) + count( $report['seasons'] ) + count( $report['episodes'] ) + count( $report['noFolder'] ) + count( $report['duplicates'] ) + count( $report['shared'] );
 		$report['seconds'] = round( microtime( true ) - $started, 1 );
 		return $report;
+	}
+
+	/** A Local Videos folder is a series when at least half its video files are tagged SnnEnn (the same test load_program.php applies). */
+	private static function isSeriesFolder( string $pDir ): bool {
+		$total = 0;
+		$tagged = 0;
+		foreach( new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $pDir, \FilesystemIterator::SKIP_DOTS ) ) as $file ) {
+			if( $file->isFile() && in_array( strtolower( $file->getExtension() ), self::EXTENSIONS, true ) ) {
+				$total++;
+				$tagged += preg_match( '/S\d+E\d+/i', $file->getFilename() ) ? 1 : 0;
+			}
+		}
+		return $total > 0 && $tagged * 2 >= $total;
 	}
 
 	/** How many video files a folder holds, at any depth. */

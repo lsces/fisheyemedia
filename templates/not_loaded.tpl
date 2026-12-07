@@ -4,11 +4,11 @@
 
 <div class="admin liberty">
 	<div class="header">
-		<h1>{tr}TV not loaded yet{/tr}</h1>
+		<h1>{if $local}{tr}Local Videos not loaded yet{/tr}{else}{tr}TV not loaded yet{/tr}{/if}</h1>
 	</div>
 
 	<div class="body">
-		<p>{tr}Checked{/tr} {$report.programs} {tr}shows and{/tr} {$report.seasonsChecked} {tr}registered seasons against the disk in{/tr} {$report.seconds} {tr}seconds. Nothing is changed here: each row links to the page that loads it.{/tr} <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}show_clashes.php">{tr}Shows held twice{/tr}</a></p>
+		<p>{tr}Checked{/tr} {$report.programs} {tr}shows and{/tr} {$report.seasonsChecked} {tr}registered seasons against the disk in{/tr} {$report.seconds} {tr}seconds. Nothing is changed here: each row links to the page that loads it.{/tr} <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}show_clashes.php">{tr}Shows held twice{/tr}</a> | {if $local}<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php">{tr}TV not loaded yet{/tr}</a>{else}<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php?local=1">{tr}Local Videos not loaded yet{/tr}</a>{/if}</p>
 		{if !$report.total}
 			<div class="alert alert-success"><p>{tr}Everything on the disk is loaded.{/tr}</p></div>
 		{/if}
@@ -58,8 +58,8 @@
 
 		{if $report.shows}
 			<h2>{tr}Shows with no program{/tr} ({$report.shows|@count})</h2>
-			<p>{tr}A folder under TV Shows with no program of that name, or one like it.{/tr}
-				<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_program.php?from=not_loaded">{tr}Load Shows{/tr}</a></p>
+			<p>{if $local}{tr}A series folder under Local Videos with no program of that name, or one like it.{/tr}{else}{tr}A folder under TV Shows with no program of that name, or one like it.{/tr}{/if}
+				<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_program.php?from=not_loaded{if $local}&amp;local=1{/if}">{tr}Load Shows{/tr}</a></p>
 			<table class="table table-condensed">
 				<thead><tr><th>{tr}Folder{/tr}</th><th>{tr}Video files{/tr}</th></tr></thead>
 				<tbody>

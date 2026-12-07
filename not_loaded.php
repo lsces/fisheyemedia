@@ -18,6 +18,9 @@ global $gBitSystem, $gBitSmarty;
 $gBitSystem->verifyPermission( 'p_fisheye_admin' );
 set_time_limit( 300 );
 
-$gBitSmarty->assign( 'report', FisheyeNotLoaded::tvReport() );
+// ?local=1 reports the Local Videos library, a separate area of work from the TV library.
+$local = !empty( $_REQUEST['local'] );
+$gBitSmarty->assign( 'local', $local );
+$gBitSmarty->assign( 'report', FisheyeNotLoaded::tvReport( $local ) );
 
-$gBitSystem->display( 'bitpackage:fisheyemedia/not_loaded.tpl', KernelTools::tra( 'TV not loaded yet' ), [ 'display_mode' => 'display' ] );
+$gBitSystem->display( 'bitpackage:fisheyemedia/not_loaded.tpl', KernelTools::tra( $local ? 'Local Videos not loaded yet' : 'TV not loaded yet' ), [ 'display_mode' => 'display' ] );

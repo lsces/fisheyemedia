@@ -6,7 +6,7 @@
 
 <div class="admin liberty">
 	<div class="header">
-		<h1><a href="{$topGalleryUrl|escape}">{if $local}{tr}{$localFolder}{/tr}{else}{tr}TV Shows{/tr}{/if}</a>{if $scopeShow} - {if $fromNotLoaded}<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php">{tr}Back to not loaded{/tr}</a>{else}<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_program.php{if $local}?local={$localParam}{/if}">{tr}Next{/tr}</a>{/if} - <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}view_program.php?content_id={$scopeShow.content_id}">{$scopeShow.title|escape}</a>{/if}</h1>
+		<h1><a href="{$topGalleryUrl|escape}">{if $local}{tr}{$localFolder}{/tr}{else}{tr}TV Shows{/tr}{/if}</a>{if $scopeShow} - {if $fromNotLoaded}<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php{if $local}?local=1{/if}">{tr}Back to not loaded{/tr}</a>{else}<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_program.php{if $local}?local={$localParam}{/if}">{tr}Next{/tr}</a>{/if} - <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}view_program.php?content_id={$scopeShow.content_id}">{$scopeShow.title|escape}</a>{/if}</h1>
 	</div>
 
 	<div class="body">
