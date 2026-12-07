@@ -6,13 +6,15 @@
 
 <div class="admin liberty">
 	<div class="header">
-		<h1><a href="{$topGalleryUrl|escape}">{if $local}{tr}{$localFolder}{/tr}{else}{tr}TV Shows{/tr}{/if}</a>{if $scopeShow} - <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_program.php{if $local}?local={$localParam}{/if}">{tr}Next{/tr}</a> - <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}view_program.php?content_id={$scopeShow.content_id}">{$scopeShow.title|escape}</a>{/if}</h1>
+		<h1><a href="{$topGalleryUrl|escape}">{if $local}{tr}{$localFolder}{/tr}{else}{tr}TV Shows{/tr}{/if}</a>{if $scopeShow} - {if $fromNotLoaded}<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php">{tr}Back to not loaded{/tr}</a>{else}<a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_program.php{if $local}?local={$localParam}{/if}">{tr}Next{/tr}</a>{/if} - <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}view_program.php?content_id={$scopeShow.content_id}">{$scopeShow.title|escape}</a>{/if}</h1>
 	</div>
 
 	<div class="body">
 
 		{if $showResult.error}
-			<div class="alert alert-danger">{$showResult.error|escape}</div>
+			<div class="alert alert-danger">{$showResult.error|escape}
+				{if $showResult.same_as}<br /><a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}relocate_show.php?content_id={$showResult.same_as.content_id}&amp;new_folder={$showResult.folder|escape:"url"}">{tr}Follow the rename{/tr}</a>{/if}
+			</div>
 		{elseif $showResult.local}
 			<div class="alert alert-success">{tr}Registered show{/tr} "{$scopeShow.title|escape}"</div>
 		{elseif $showResult.no_match}
@@ -63,11 +65,23 @@
 						<li>
 							{$row.title|escape} - {$row.registered} {tr}registered{/tr}, {$row.on_disk} {tr}on disk{/tr}
 							{form legend="" action="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_program.php"}
-								<input type="hidden" name="gallery_id" value="{$scopeShow.gallery_id}" />
+								<input type="hidden" name="gallery_id" value="{$scopeShow.gallery_id}" />{if $fromNotLoaded}<input type="hidden" name="from" value="not_loaded" />{/if}
 								<input type="hidden" name="season_content_id" value="{$row.content_id}" />
 								<input type="submit" class="btn btn-primary btn-sm" name="fReloadSeasonEpisodes" value="{tr}Reload Episodes{/tr}" />
 							{/form}
 						</li>
+					{/foreach}
+				</ul>
+			</div>
+		{/if}
+
+		{if !$scopeShow && $renameCandidates}
+			<div class="alert alert-warning">
+				<p>{tr}These folders are already loaded as a show of the same name, apart from punctuation or spacing. Follow the rename instead of loading them again:{/tr}</p>
+				<ul>
+					{foreach from=$renameCandidates item=row}
+						<li>{$row.folder|escape} - {tr}loaded as{/tr} <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}view_program.php?content_id={$row.content_id}">{$row.title|escape}</a>
+							<a class="btn btn-default btn-xs" href="{$smarty.const.FISHEYEMEDIA_PKG_URL}relocate_show.php?content_id={$row.content_id}&amp;new_folder={$row.folder|escape:"url"}">{tr}Follow the rename{/tr}</a></li>
 					{/foreach}
 				</ul>
 			</div>
@@ -86,7 +100,7 @@
 
 		{if $scopeShow && $candidates}
 			{form legend="" action="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_program.php"}
-				<input type="hidden" name="gallery_id" value="{$scopeShow.gallery_id}" />
+				<input type="hidden" name="gallery_id" value="{$scopeShow.gallery_id}" />{if $fromNotLoaded}<input type="hidden" name="from" value="not_loaded" />{/if}
 				<p>{tr}Not-yet-loaded seasons for{/tr} "{$scopeShow.title|escape}":</p>
 				<ul>
 					{foreach from=$candidates item=season}

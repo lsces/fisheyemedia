@@ -479,6 +479,13 @@ class FisheyeProgram extends FisheyeMediaGallery {
 			return [ 'already' => $existingContentId, 'gallery_id' => $existing->mGalleryId ];
 		}
 
+		// Not the same title, but the same name as far as Plex is concerned (an apostrophe, colon or spacing differs)? Then this folder is a show
+		// we already have, renamed on one side only: loading it again would make a second show. Say so and point at the rename tool.
+		$sameName = FisheyeShowMatch::findByName( $pShowTitle );
+		if( $sameName ) {
+			return [ 'error' => sprintf( KernelTools::tra( 'The folder "%s" is the show already loaded as "%s" (the names differ only in punctuation or spacing). Follow the rename instead of loading it again.' ), $pShowTitle, $sameName['title'] ), 'same_as' => $sameName ];
+		}
+
 		// A course in the Local Tutorials library is its own type, with its own scheme (see FisheyeCourse).
 		$program = $parentTitle === self::TUTORIALS_FOLDER ? new FisheyeCourse() : new FisheyeProgram();
 		// store() takes its param by reference - can't pass an array literal directly.
@@ -520,6 +527,14 @@ class FisheyeProgram extends FisheyeMediaGallery {
 			return [ 'created' => $program->mContentId, 'gallery_id' => $program->mGalleryId, 'linked' => $linked, 'no_match' => true ];
 		}
 		$plexMeta = $program->reloadPlexMetadata();
+		// The names differ in the words themselves ("15" and "Fifteen") but Plex has matched this folder to a show we already hold: the same
+		// TMDB, TVDB or IMDb id. Take the new record back out (it has no seasons yet) rather than keep a second show.
+		$sameShow = FisheyeShowMatch::findByIds( (int)$program->mContentId );
+		if( $sameShow ) {
+			$program->expunge();
+			FisheyeShowMatch::reset();
+			return [ 'error' => sprintf( KernelTools::tra( 'The folder "%s" is the show already loaded as "%s" (the same %s id, %s). Follow the rename instead of loading it again.' ), $pShowTitle, $sameShow['title'], strtoupper( $sameShow['item'] ), $sameShow['id'] ), 'same_as' => $sameShow ];
+		}
 		// Unlike FisheyeFilm::registerFromDisk()'s opt-in $pFetchImages (a bulk 20-film import
 		// paying for N image downloads at once is a real cost worth choosing explicitly), shows
 		// are registered one at a time here - no reason to make images a separate manual step.
@@ -962,8 +977,13 @@ class FisheyeProgram extends FisheyeMediaGallery {
 		$result['titles'][] = [ 'content_id' => (int)$this->mContentId, 'from' => $oldTitle, 'to' => $pNewFolder ];
 		foreach( $seasonIds as $seasonId ) {
 			$seasonTitle = (string)$gBitDb->getOne( "SELECT `title` FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_id` = ?", [ $seasonId ] );
-			if( $oldTitle !== '' && str_starts_with( $seasonTitle, $oldTitle ) ) {
-				$result['titles'][] = [ 'content_id' => $seasonId, 'from' => $seasonTitle, 'to' => $pNewFolder.substr( $seasonTitle, strlen( $oldTitle ) ) ];
+			// A season carries the show's name as it was when the season was loaded: that is the program's title, or the old folder name when the
+			// program was renamed before its folder was followed (the two then differ in an apostrophe, say) - take either prefix.
+			foreach( array_unique( array_filter( [ $oldTitle, $pOldFolder ] ) ) as $prefix ) {
+				if( str_starts_with( $seasonTitle, $prefix ) ) {
+					$result['titles'][] = [ 'content_id' => $seasonId, 'from' => $seasonTitle, 'to' => $pNewFolder.substr( $seasonTitle, strlen( $prefix ) ) ];
+					break;
+				}
 			}
 		}
 		$taken = $gBitDb->getOne( "SELECT `content_id` FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_type_guid` = 'fisheyeprogram' AND `title` = ? AND `content_id` <> ?", [ $pNewFolder, (int)$this->mContentId ] );

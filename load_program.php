@@ -87,6 +87,7 @@ $showResult = null;     // registerFromDisk() result, only shown the first time 
 $seasonResult = null;
 $candidates = [];       // either show-folder names (top level) or season-folder names (scoped)
 $reloadCandidates = []; // already-registered seasons with more files on disk than registered
+$renameCandidates = []; // show folders whose name matches a loaded show apart from punctuation or spacing: follow the rename, do not load again
 $episodeReloadResult = null; // fReloadSeasonEpisodes result, only shown right after that action
 
 if( $galleryIdParam && $galleryIdParam !== $topGalleryId ) {
@@ -97,7 +98,7 @@ if( $galleryIdParam && $galleryIdParam !== $topGalleryId ) {
 } elseif( $showParam !== '' ) {
 	$programRow = FisheyeProgram::registerFromDisk( $showParam );
 	if( !empty( $programRow['error'] ) ) {
-		$showResult = [ 'error' => $programRow['error'] ];
+		$showResult = [ 'error' => $programRow['error'], 'same_as' => $programRow['same_as'] ?? null, 'folder' => $showParam ];
 	} else {
 		$showContentId = $programRow['already'] ?? $programRow['created'];
 		$scopeShow = [ 'content_id' => $showContentId, 'gallery_id' => $programRow['gallery_id'], 'title' => $showParam ];
@@ -172,6 +173,12 @@ if( $scopeShow === null && $local ) {
 				[ $entry ]
 			);
 			if( $existingContentId ) {
+				continue;
+			}
+			// The same name as a loaded show apart from punctuation or spacing: a rename to follow, not a new show.
+			$sameName = FisheyeShowMatch::findByName( $entry );
+			if( $sameName ) {
+				$renameCandidates[] = [ 'folder' => $entry, 'title' => $sameName['title'], 'content_id' => $sameName['content_id'], 'gallery_id' => $sameName['gallery_id'] ];
 				continue;
 			}
 			$candidates[] = $entry;
@@ -253,12 +260,7 @@ if( $scopeShow === null && $local ) {
 			// season can exist unlinked (e.g. registerFromDisk() ran once but the gallery link
 			// step never completed) and would otherwise be permanently hidden from this picker
 			// while still missing from view_program.php's own season grid.
-			$existingContentId = $gBitDb->getOne(
-				"SELECT lc.content_id FROM liberty_content lc
-				 INNER JOIN fisheye_gallery_image_map m ON m.item_content_id = lc.content_id AND m.gallery_content_id = ?
-				 WHERE lc.content_type_guid IN ( 'fisheyeseason', 'fisheyesection' ) AND lc.title = ?",
-				[ $showContentId, $seasonTitle ]
-			);
+			$existingContentId = \Bitweaver\Fisheyemedia\FisheyeShowMatch::findSeasonIn( (int)$showContentId, $seasonTitle );
 			if( $existingContentId ) {
 				continue;
 			}
@@ -269,10 +271,7 @@ if( $scopeShow === null && $local ) {
 		// folder instead (a flat single-season show) before giving up.
 		if( empty( $candidates ) ) {
 			$flatSeasonTitle = $showTitle.' - Season 1';
-			$existingFlatContentId = $gBitDb->getOne(
-				"SELECT content_id FROM liberty_content WHERE content_type_guid IN ( 'fisheyeseason', 'fisheyesection' ) AND title = ?",
-				[ $flatSeasonTitle ]
-			);
+			$existingFlatContentId = \Bitweaver\Fisheyemedia\FisheyeShowMatch::findSeasonIn( (int)$showContentId, $flatSeasonTitle );
 			if( !$existingFlatContentId ) {
 				foreach( $entries as $entry ) {
 					if( is_file( $showDir.$entry ) && in_array( strtolower( pathinfo( $entry, PATHINFO_EXTENSION ) ), LOAD_PROGRAM_EXTENSIONS, true ) ) {
@@ -323,11 +322,14 @@ if( $scopeShow === null && $local ) {
 $topGalleryUrlHash = [ 'gallery_id' => $local && $localGalleryId ? $localGalleryId : $topGalleryId ];
 $gBitSmarty->assign( 'topGalleryUrl', FisheyeGallery::getDisplayUrlFromHash( $topGalleryUrlHash ) );
 
+// Arrived from the not-loaded page: "Next" goes back there, not to the top of this one.
+$gBitSmarty->assign( 'fromNotLoaded', ( $_REQUEST['from'] ?? '' ) === 'not_loaded' );
 $gBitSmarty->assign( 'local', $local );
 $gBitSmarty->assign( 'localFolder', $localFolder );
 $gBitSmarty->assign( 'localParam', $localParam );
 $gBitSmarty->assign( 'candidateLimit', LOAD_PROGRAM_LIMIT );
 $gBitSmarty->assign( 'candidates', $candidates );
+$gBitSmarty->assign( 'renameCandidates', $renameCandidates );
 $gBitSmarty->assign( 'reloadCandidates', $reloadCandidates );
 $gBitSmarty->assign( 'episodeReloadResult', $episodeReloadResult );
 $gBitSmarty->assign( 'scopeShow', $scopeShow );

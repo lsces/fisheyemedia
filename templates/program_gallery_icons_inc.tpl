@@ -8,6 +8,9 @@
 			{/if}
 		{else}
 			<a title="{tr}Load Seasons{/tr}" href="{$smarty.const.FISHEYEMEDIA_PKG_URL}load_program.php?gallery_id={$gContent->mGalleryId}">{biticon ipackage="icons" iname="bwfm-tv-load" iexplain="Load Seasons"}</a>
+			{if $gBitUser->hasPermission( 'p_fisheye_admin' )}
+				<a title="{tr}TV not loaded yet: new shows, seasons and episodes on the disk{/tr}" href="{$smarty.const.FISHEYEMEDIA_PKG_URL}not_loaded.php">{biticon ipackage="icons" iname="edit-find" iexplain="TV not loaded yet"}</a>
+			{/if}
 		{/if}
 		<a title="{tr}Edit{/tr}" href="{$smarty.const.FISHEYE_PKG_URL}edit.php?gallery_id={$gContent->mGalleryId}">{biticon ipackage="icons" iname="edit"  iexplain="Edit"}</a>
 		<a title="{tr}Image Order{/tr}" href="{$smarty.const.FISHEYE_PKG_URL}image_order.php?gallery_id={$gContent->mGalleryId}">{biticon ipackage="icons" iname="view-sort-ascending" iexplain="Image Order"}</a>

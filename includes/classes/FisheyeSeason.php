@@ -482,10 +482,39 @@ class FisheyeSeason extends FisheyeMediaImage {
 		$seasonTitle = $isFlatSeason ? $pShowTitle.' - Season 1' : $pShowTitle.' - '.$pSeasonFolderName;
 		$alreadySeeded = false;
 
-		$existingContentId = $gBitDb->getOne(
+		// A season of this title that is already in THIS show, or else one in no show at all (left over, to be taken up). One that belongs to a
+		// different show is never linked into this one: a season is in a single show, and linking it into two (what a show loaded a second time
+		// under another name used to do) leaves both shows holding the same season.
+		$existingContentId = null;
+		$elsewhere = null;
+		// A season of this show differing only in punctuation (the show was renamed to suit Plex) is the same season.
+		if( $sameSpelling = FisheyeShowMatch::findSeasonIn( (int)$pShowContentId, $seasonTitle ) ) {
+			$existingContentId = $sameSpelling;
+		}
+		foreach( $existingContentId ? [] : ( $gBitDb->getCol(
 			"SELECT content_id FROM liberty_content WHERE content_type_guid IN ( 'fisheyeseason', 'fisheyesection' ) AND title = ?",
 			[ $seasonTitle ]
-		);
+		) ?: [] ) as $candidateId ) {
+			$inShows = $gBitDb->getCol(
+				"SELECT m.gallery_content_id FROM fisheye_gallery_image_map m
+				 INNER JOIN liberty_content g ON g.content_id = m.gallery_content_id AND g.content_type_guid IN ( 'fisheyeprogram', 'fisheyecourse' )
+				 WHERE m.item_content_id = ?",
+				[ $candidateId ]
+			) ?: [];
+			if( in_array( $pShowContentId, array_map( 'intval', $inShows ), true ) ) {
+				$existingContentId = $candidateId;
+				break;
+			}
+			if( !$inShows && $existingContentId === null ) {
+				$existingContentId = $candidateId;
+			} elseif( $inShows ) {
+				$elsewhere = (int)$inShows[0];
+			}
+		}
+		if( !$existingContentId && $elsewhere ) {
+			return [ 'error' => sprintf( KernelTools::tra( 'A season titled "%s" already belongs to the show "%s" (content %d), so it is not linked into this one. If the show was renamed, follow the rename (relocate_show.php) instead of loading it again.' ),
+				$seasonTitle, (string)$gBitDb->getOne( "SELECT title FROM liberty_content WHERE content_id = ?", [ $elsewhere ] ), $elsewhere ) ];
+		}
 		if( $existingContentId ) {
 			$season = FisheyeImage::lookup( [ 'content_id' => $existingContentId ] );
 			$season->load();
