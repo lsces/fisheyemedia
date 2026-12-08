@@ -23,7 +23,7 @@
  * this tool is scoped to pre-load tidying, not touching something already live (that's a
  * separate, not-yet-built concern - see DEVELOPER.md).
  *
- * Not invoked directly - like fisheye-thumbnailer.php (/etc/webstack/site-config/common/), this
+ * Not invoked directly - like fisheye-thumbnailer.php, this
  * package file's own __FILE__/dirname(__FILE__) resolves through the _bw5 symlink chain back to
  * the real dev checkout regardless of which site's path it was invoked through, and bare CLI
  * never sets $_SERVER['DOCUMENT_ROOT'] the way a real web request does - which is what

@@ -4,7 +4,7 @@
  * tutorial counterpart of FisheyeAuthorWorkbench - a front page lists every course folder and what is left, and each step is recomputed from the
  * database and the disk, so it can be repeated. Not a content type: a course is a FisheyeProgram and a section a FisheyeSeason, as for TV.
  *
- * The tree is Local Tutorials/<course>/Season NN - <section title>/ (see import/tutorials-tidy in webstack), on the disk named by the Tutorials Disk Path.
+ * The tree is Local Tutorials/<course>/Season NN - <section title>/, on the disk named by the Tutorials Disk Path.
  *
  * @package fisheyemedia
  */

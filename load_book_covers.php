@@ -29,11 +29,11 @@ const LOAD_BOOK_COVERS_BATCH = 10;
 // Gallery pages read at most (twelve images each) - a stop for a site that never runs out.
 const LOAD_BOOK_COVERS_MAX_PAGES = 20;
 
-$site = rtrim( trim( (string)( $_REQUEST['site'] ?? 'https://medw.uk' ) ), '/' );
+$site = rtrim( trim( (string)( $_REQUEST['site'] ?? $gBitSystem->getConfig( 'fisheyemedia_cover_site', '' ) ) ), '/' );
 if( !preg_match( '~^https?://[A-Za-z0-9.-]+(:\d+)?$~', $site ) ) {
-	$site = 'https://medw.uk';
+	$site = '';
 }
-$galleryId = max( 1, (int)( $_REQUEST['gallery_id'] ?? 108 ) );
+$galleryId = max( 0, (int)( $_REQUEST['gallery_id'] ?? $gBitSystem->getConfig( 'fisheyemedia_cover_gallery', 0 ) ) );
 $marker = 'bookcovers:'.parse_url( $site, PHP_URL_HOST ).':';
 
 /** Body of a URL, null when it does not answer with 200 in time. */
@@ -77,7 +77,8 @@ function load_book_covers_list( string $pSite, int $pGalleryId ): array {
 	return [ 'items' => $items, 'error' => $items ? '' : 'no images found in that gallery' ];
 }
 
-$listing = load_book_covers_list( $site, $galleryId );
+// Nothing is read until a source is named, here or in Media Library Settings.
+$listing = ( $site !== '' && $galleryId ) ? load_book_covers_list( $site, $galleryId ) : [ 'items' => [], 'error' => '' ];
 
 // Pair each image with its book.
 $rows = [];

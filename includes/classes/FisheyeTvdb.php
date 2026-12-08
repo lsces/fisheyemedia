@@ -60,7 +60,7 @@ class FisheyeTvdb {
 
 	/** One API call; a 429 is waited out once. Returns the decoded JSON or null (the reason in $lastError). */
 	private static function http( string $pPath, ?array $pPost = null, bool $pAuth = true ): ?array {
-		$headers = [ 'User-Agent: rdmcloud-fisheyemedia/1.0', 'Accept: application/json' ];
+		$headers = [ 'User-Agent: bitweaver-fisheyemedia/1.0', 'Accept: application/json' ];
 		if( $pAuth ) {
 			if( !( $token = self::token() ) ) {
 				return null;

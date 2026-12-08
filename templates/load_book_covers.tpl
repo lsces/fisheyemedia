@@ -33,7 +33,7 @@
 			<div class="form-group">
 				{formlabel label="Gallery" for="gallery_id"}
 				{forminput}
-					<input type="text" name="gallery_id" id="gallery_id" value="{$galleryId|escape}" size="6" />
+					<input type="text" name="gallery_id" id="gallery_id" value="{if $galleryId}{$galleryId|escape}{/if}" size="6" />
 					{formhelp note="Its gallery id. The images must be titled with the book's ISBN-13, hyphens allowed."}
 				{/forminput}
 			</div>

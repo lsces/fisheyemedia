@@ -77,6 +77,14 @@ $formFisheyeMediaGeneral = [
 		'label' => 'Film people: billing depth',
 		'note' => 'The film people pass offers a contact for a person billed among the first this-many stars of at least one film (and always for directors and writers). Further down the cast stays as a plain-text credit - though it still links on its own when the name matches an existing contact. Default 10.',
 	],
+	"fisheyemedia_cover_site" => [
+		'label' => 'Book covers: source site',
+		'note' => 'Address of another bitweaver site whose gallery holds book cover pictures titled by ISBN-13, e.g. https://example.org (no trailing slash). Fills in the "Book Covers from a Gallery" page.',
+	],
+	"fisheyemedia_cover_gallery" => [
+		'label' => 'Book covers: source gallery id',
+		'note' => 'The gallery id of that cover gallery on the source site.',
+	],
 	"fisheye_musicbrainz_contact" => [
 		'label' => 'MusicBrainz Contact (User-Agent)',
 		'note' => 'MusicBrainz\'s API etiquette policy asks every client to identify itself with real contact info in its User-Agent string - used by FisheyeAlbum\'s Discogs-link lookup. Leave blank to send the request with no contact info (MusicBrainz may rate-limit or block an unidentified client).',

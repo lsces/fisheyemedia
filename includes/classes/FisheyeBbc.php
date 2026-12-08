@@ -21,7 +21,7 @@ class FisheyeBbc {
 		if( !preg_match( '/^[0-9a-z]{8}$/', $pPid ) ) {
 			return null;
 		}
-		$body = @file_get_contents( self::API.$pPid.'.json', false, stream_context_create( [ 'http' => [ 'header' => "User-Agent: rdmcloud-fisheyemedia/1.0\r\nAccept: application/json\r\n", 'timeout' => 12, 'ignore_errors' => false ] ] ) );
+		$body = @file_get_contents( self::API.$pPid.'.json', false, stream_context_create( [ 'http' => [ 'header' => "User-Agent: bitweaver-fisheyemedia/1.0\r\nAccept: application/json\r\n", 'timeout' => 12, 'ignore_errors' => false ] ] ) );
 		$data = $body ? json_decode( $body, true ) : null;
 		return is_array( $data['programme'] ?? null ) ? $data['programme'] : null;
 	}
