@@ -1076,7 +1076,12 @@ class FisheyeFilm extends FisheyeMediaImage {
 					return $summary;
 				}
 			}
-			$this->regrabFrameThumbnail( $summary );
+			$this->loadXrefInfo();
+			if( in_array( 'image', array_column( $this->liveXrefs(), 'item' ), true ) ) {
+				$summary['items'][] = 'thumbnail: left as it is - choose another with Set as Thumbnail';
+			} else {
+				$this->regrabFrameThumbnail( $summary );
+			}
 			return $summary;
 		}
 		$summary['matched'] = true;
@@ -1134,7 +1139,10 @@ class FisheyeFilm extends FisheyeMediaImage {
 		// is the safe mechanism already established here instead - it only ever touches files
 		// directly under storage/attachments/<branch>/, never the attachment/DB layer, so it
 		// can't collide with the video attachment no matter what's already in mStorage.
-		if( empty( $existingImagePaths ) ) {
+		$firstLoad = empty( $existingImagePaths );
+		$thumbnailSet = false;
+		$firstFetched = null;
+		if( $firstLoad ) {
 			$postersXml = @file_get_contents( "http://localhost:32400/library/metadata/$metadataItemId/posters?X-Plex-Token=".urlencode( $plexToken ) );
 			if( $postersXml !== false && preg_match_all( '#<Photo\b[^>]*/>#', $postersXml, $tagMatches ) ) {
 				foreach( $tagMatches[0] as $tag ) {
@@ -1148,6 +1156,7 @@ class FisheyeFilm extends FisheyeMediaImage {
 							$selectedFileName = "$baseName-poster-selected.jpg";
 							file_put_contents( $imagesDir.$selectedFileName, $imageData );
 							if( $this->promoteImageToThumbnail( $selectedFileName ) ) {
+								$thumbnailSet = true;
 								$summary['items'][] = 'thumbnail: attached from Plex\'s own selected poster (overrides the video frame-grab fallback)';
 							}
 						}
@@ -1216,7 +1225,12 @@ class FisheyeFilm extends FisheyeMediaImage {
 				$xrefParamHash = [ 'content_id' => $this->mContentId, 'item' => 'image', 'xkey_ext' => $fileName, 'xorder' => $xorder ];
 				$this->storeXref( $xrefParamHash );
 				$summary['items'][] = "$type: $fileName";
+				$firstFetched ??= $fileName;
 			}
+		}
+
+		if( $firstLoad && !$thumbnailSet && $firstFetched !== null && $this->promoteImageToThumbnail( $firstFetched ) ) {
+			$summary['items'][] = "thumbnail: set from $firstFetched";
 		}
 
 		return $summary;
