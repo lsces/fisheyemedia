@@ -1,21 +1,49 @@
 # Fisheyemedia — User Manual
 
-How to use the media library: films, TV shows and music catalogued from folders on disk, with
-artwork and details from your local Plex server, MusicBrainz and Wikidata. For how it works inside
-(classes, data shapes, settings stored per site), see [`DEVELOPER.md`](DEVELOPER.md).
+How to use the media library: films, TV shows, music, video courses, books and archives of documents,
+catalogued from folders on disk, with artwork and details from your local Plex server, MusicBrainz, TheTVDB,
+Open Library and Wikidata. For how it works inside (classes, data shapes, settings stored per site), see
+[`DEVELOPER.md`](DEVELOPER.md).
 
 ## What it does
 
-Fisheyemedia turns the folders of an existing media library into browsable galleries:
+Fisheyemedia turns the folders of an existing media library into browsable galleries. Every kind
+has its own top-level gallery, its own loader pages and its own folder layout:
 
-- **Films** - one page per film, with poster, details (genre, director, cast...), extra artwork and
-  the film itself to play.
+- **Films** - one page per film, with poster, details (genre, director, cast...), extra artwork and the
+  film itself to play. Folders of films become collections.
 - **TV Shows** - a page per show, its seasons, and each season's episodes to play.
-- **Music** - a page per artist or composer laid out in strips (Studio, Live, Compilation...), a
-  page per album with its tracks and credits, and links from every credited person to their
-  contact page (with contactwiki).
+- **Music** - a page per artist or composer laid out in strips (Studio, Live, Compilation...), a page per album
+  with its tracks and credits, music videos, and links from every credited person to their contact page (with
+  contactwiki).
+- **Local Videos** - home videos and one-off downloads that no film or TV database knows, played like films.
+- **Local Tutorials** - video courses: a course is a show, a section a season, and the files that come with a
+  course (project files, PDFs) are listed with their section.
+- **Library** - the book collection: a page per book with cover, ISBNs, authors, series and description, and the
+  book's own files (ebooks, audio books, other files) as its **Extras**. Authors and series are galleries; an
+  author's papers and other non-book material are an **Extras** gallery of their own. Built from a catalogue
+  spreadsheet or from the folders themselves, by the Author and Series workbenches.
+- **Folder archives** (Documentation, Magazines, and any other folder you register) - PDFs and epubs loaded in
+  place, each as a Book (a Magazine Issue in Magazines).
 
-Nothing is copied: the files stay where they are, and the site just records what's there.
+Things that cut across all of them:
+
+- **Extras** - a film, album, book, season or programme page has an Extras button for what goes with it:
+  featurettes, artwork, other files.
+- **People** - credits on films, albums and books link to contact pages (with contactwiki), so a person is
+  found from everything they appear on.
+- **Search** - what the items hold is indexed for the site's search; what is searchable is described in the search package's manual, not here.
+- **Playing and reading** - films, episodes and tracks play on their pages; PDFs and epubs open in a viewer
+  inside the site.
+
+Nothing is copied: the files stay where they are, and the site just records what's there. Deleting an item
+removes only the record, never the file.
+
+**How this manual is laid out.** *Setting up* gives the settings. *Standard layouts* is the reference for how
+each kind of media must be laid out on disk - read it before loading anything, because the loaders read the
+folders and a folder that does not follow its layout is skipped or loaded without its artwork. The sections after
+it (*Films*, *TV shows*, *Music*, *Books*, *Folder archives*) then say how to load each kind and what its pages
+do.
 
 ## Setting up
 
@@ -23,42 +51,152 @@ Nothing is copied: the files stay where they are, and the site just records what
 
 | Setting | What to put there |
 |---|---|
-| External Disk Storage Path | The folder holding `Films/` and `Music/` (with a trailing `/`) |
+| External Disk Storage Path | The folder holding `Films/`, `Music/`, `Local Videos/` and the other media folders (with a trailing `/`) |
 | TV Show Storage Path (A-M / N-Z) | Only if TV shows are split across two folders by first letter; otherwise leave blank and keep `TV Shows/` under the main path |
+| Book Library Disk Path | The disk that holds `Library/` (the folder that contains it). Blank means the External Disk Storage Path |
+| Tutorials / Documentation / Magazines Disk Path | The same for `Local Tutorials/`, `Documentation/` and `Magazines/`: only if they are on a different disk |
 | Plex Library Database File | The full path to Plex's `com.plexapp.plugins.library.db`, for details and artwork; blank to skip Plex |
 | Plex API Token | From Plex's Preferences.xml (`PlexOnlineToken`) - only needed for IMDb/TMDb/TheTVDB/MusicBrainz ids |
+| TheTVDB API Key | For music videos and other videos Plex does not know |
 | MusicBrainz Contact | Your email or site address - MusicBrainz asks every client to identify itself |
 
-The top-level **Films**, **TV Shows**, **Music** and **Library** galleries are created when the
-site's media scheme is applied. The **Fisheye** menu has a jump to each.
+The settings page also holds the book-cover source, a Google Books key, how many people to show on a film or
+season, local downloads and full-screen play; each has its own note on the page.
 
-## Laying out the library
+The top-level **Films**, **TV Shows**, **Music** and **Library** galleries are created when the site's media
+scheme is applied; **Local Videos** and **Local Tutorials** get their own gallery when their folder is first
+loaded. The **Fisheye** menu has a jump to each.
 
-The loaders read the folders, so the layout matters:
+## Standard layouts
+
+The loaders read the folders on disk, so the layout is part of the system: a folder that does not follow
+its format's layout is skipped, loaded as something else, or loaded without its artwork. This section is the one
+place that lists the layout of every kind of media; the sections after it say how to load each. Nothing is copied
+when something is loaded: the files stay where they are.
+
+**What every layout has in common**
+
+- **Folder and file names are the titles.** A gallery, book or album is titled exactly as its folder is named, so
+  spell the folder as you want it shown. Real punctuation (colons, apostrophes, `!`) is kept in names; it is
+  not stripped.
+- **One top-level folder per kind**, all under the **External Disk Storage Path** (or the paths of their own in
+  Media Library Settings): `Films`, `TV Shows`, `Music`, `Local Videos`, `Local Tutorials`, `Library`,
+  `Documentation`, `Magazines`.
+- **Video is H.264 with AAC in an `.mp4`.** A browser plays that directly. An `.mkv` is offered to a player or
+  as a download, and old MPEG-2 files (broadcast or DVD rips) do not play in a browser at all, so convert them
+  first. A rewrap with no re-encode (`ffmpeg -c copy`) is enough when the streams are already H.264 and AAC.
+- **Pictures beside a thing** go in a folder named for the job, never a numbered dump: the cover is
+  `cover.jpg` and anything else is in `Artwork/` (music) or the item's own pictures folder.
+
+| Kind | Layout |
+|---|---|
+| Film | `Films/<Film>.mp4` - or `Films/<Film>/<Film>.mp4` when it has extras beside it |
+| Collection of films | `Films/<Collection>/<Film>.mp4` - a folder holding more than one film |
+| TV show | `TV Shows/<Show>/Season NN/<Show> - SnnEnn - <Title>.mp4` |
+| Local video | `Local Videos/<Title>.mp4`; `Local Videos/<Folder>/<Title>.mp4` for a collection of one-offs |
+| Course | `Local Tutorials/<Course>/Season NN - <Section title>/<Course> - SnnEnn - <Lesson>.mp4` |
+| Album | `Music/<Artist>/<Strip>/<Album>/NN <Track>.<ext>` plus `cover.jpg` |
+| Box set or volume | `Music/<Artist>/<Strip>/<Collection>/<Album>/...` |
+| Music video | `Music/<Artist>/Videos/<Title>.mp4`; with bonus material `Videos/<Title>/<Title>.mp4` and `Videos/<Title>/Featurettes/<Extra>.mp4` |
+| Book | `Library/<Author>/<Book>/` - or `Library/<Author>/<Series>/<Book>/` - ebook files at the top |
+| Author's other material | `Library/<Author>/Extras/` |
+| Audio book | one `.mp3` or `.m4b` in the book's folder, or an `Audio/` folder (a second recording is `Audio2/`) |
+| Folder archive | `<Archive>/<Topic>/<file>.pdf` - a topic folder is a gallery, a file is a Book (an Issue in Magazines) |
+
+### Films
+
+A film is one video file named for the film. A film that has extras (trailers, behind-the-scenes) goes in a
+folder of its own with the same name, the extras beside it. A folder holding more than one film is a collection
+and becomes a gallery of its own; load collections before the films inside them.
+
+### TV shows
 
 ```
-Films/<Film>.mkv                       a film (or Films/<Film>/<Film>.mkv with extras)
-Films/<Collection>/<Film>.mkv          a collection of films
-TV Shows/<Show>/Season 01/<Show> - S01E01 - <Title>.mkv
-Music/<Artist>/<Album>/1-01 <Track>.flac
-Music/<Artist>/<Group>/<Album>/...     Studio, Live, Compilation, Baroque... - one strip each
-Music/<Artist>/<Group>/<Collection>/<Album>/...   a box set or volume inside a group
+TV Shows/<Show>/Season 01/<Show> - S01E01 - <Title>.mp4
 ```
 
-Music rules, kept to strictly:
+- The **show folder** is the show's title; put the year in it only to tell two shows apart
+  (`<Show> (2014)`). Keep the title's real punctuation.
+- Each season is a `Season NN` folder. A show with a single season may have its episodes straight in the show
+  folder; it is loaded as "Season 1".
+- Every episode name carries an **`SnnEnn` tag** - without it Plex does not recognise the file and the episode
+  list is wrong. A show numbered by year uses the year as the season (`S1980E13`). Two episodes in one file are
+  `E01-02`, `E01-E02` or `E01&02`.
+- If shows are split over two disks by first letter (A-M, N-Z), set both paths in Media Library Settings; the
+  layout under each is the same.
 
-- **An album holds its tracks itself.** A multi-disc album keeps every track in the one folder,
-  numbered disc-track (`1-01`, `2-01`...) - no CD1/CD2 subfolders.
-- The only other folder inside an album is **`Artwork/`** for scans.
-- **A folder directly inside the artist folder that holds albums is a strip** on the artist page,
-  titled with the folder's name - use any name that suits: Studio, Live, Compilation, Baroque, Bach
-  2000.
-- **A folder inside a strip that holds albums is a collection** - a box set, or one volume of a
-  big set. It gets its own page, opened from a tile in its strip.
+### Music
+
+```
+Music/<Artist>/<Strip>/<Album>/NN <Track>.flac        a single disc
+Music/<Artist>/<Strip>/<Album>/1-NN <Track>.flac      a multi-disc album: 1-01, 2-01...
+Music/<Artist>/<Strip>/<Album>/cover.jpg
+Music/<Artist>/<Strip>/<Album>/Artwork/               optional, other scans
+Music/<Artist>/<Strip>/<Collection>/<Album>/...       a box set or volume
+Music/<Artist>/Videos/...                             see Music videos
+```
+
+Rules, kept to strictly:
+
+- **An album holds its tracks itself.** A multi-disc album keeps every track in the one folder, numbered
+  disc-track (`1-01`, `2-01`...) - no CD1/CD2 subfolders.
+- **The cover is `cover.jpg`** in the album folder (`folder.jpg`, `front.jpg`, `cover.png` and `folder.png`
+  are also found, in that order). With none of them the cover art embedded in the tracks is used. Do not leave a
+  folder of numbered images (`covers/01.jpg`...): make the front cover `cover.jpg` and put the rest in `Artwork/`.
+- **`Artwork/` is the only other folder inside an album**, for scans (back, disc, booklet). It is kept with the
+  album and is never mistaken for an album.
+- **A folder directly inside the artist folder that holds albums is a strip** on the artist page, titled with the
+  folder's name - any name that suits: Studio, Live, Compilation, Soundtrack, Baroque, Bach 2000.
+- **A folder inside a strip that holds albums is a collection** - a box set, or one volume of a big set. It gets
+  its own page, opened from a tile in its strip.
 - Albums sitting straight in the artist folder appear in the first strip, without a heading.
+- **Spelling matters across the library:** the artist folder follows the album-artist tag (`Don McLean`, not
+  `Don Mclean`), the strip names are the same for every artist (`Compilation`, not `Compliation`), and an
+  album folder keeps its title's punctuation exactly as tagged, colons included.
+- Tag with Picard so every track has its MusicBrainz ids and embedded art. A hand-made playlist album (a
+  streaming "Essentials" set, say) is left as built: do not match it to a release.
 
-Episode files need an `SxxExx` tag in the name for Plex to recognise them - a one-off can use the
-year as the season (`S2003E05`).
+### Music videos
+
+A concert or music video in the artist's `Videos/` folder is loaded with **Load Videos** and plays like a film.
+A video with bonus material goes in a folder of its own, the extras in a `Featurettes/` folder beside it
+(`Videos/<Title>/<Title>.mp4`, `Videos/<Title>/Featurettes/Extra 1.mp4`); the extras attach to the video and
+are not offered as videos of their own.
+
+### Local videos and tutorials
+
+- **Local Videos** (home videos, one-off downloads, anything Plex has no entry for): loose files sit straight in
+  the folder; a subfolder of one-off videos is a gallery of its own. A subfolder whose files carry an `SnnEnn` tag
+  is a series, not a collection: it is listed but loaded as a TV show.
+- **Local Tutorials** (video courses): the course is a folder, each section is `Season NN - <Section title>`,
+  and the lessons are numbered `SnnEnn` in the order of the section. Files that are not videos (project files,
+  PDFs) stay in their section's folder and are listed with it. A folder with no video is skipped.
+
+### Books and audio books
+
+- A book is a folder, `Library/<Author>/<Book>/`, or `Library/<Author>/<Series>/<Book>/` for a book in a series.
+  The **ebook files are at the top** of the book's folder, a single audio file (`.mp3` or `.m4b`) beside them, and
+  anything else beside those. A book with its recording in many files keeps them in an **`Audio/`** folder
+  (`Audio2/` for a second recording) - loaded as an album, with its tracks, cover and tags read from the files.
+- The cover is not a file in the folder; it is found from the ISBN or added by hand (see *Covers and pictures*).
+- Material that goes with an author but is not one of their books (papers, adaptations, maps) lives in
+  **`Library/<Author>/Extras/`**, sub-folders allowed; each file is served from where it is and never copied.
+- Folder names are the gallery and book titles exactly. The Author and Series workbenches read these folders
+  by themselves.
+
+### Folder archives
+
+A folder of PDFs and epubs (documentation, a games library, reference books) is laid out as topics:
+
+- **A topic is a folder; a PDF or epub in it is a Book** and needs no folder of its own. A folder is added only
+  for a project or group that holds several Books, with an **`Extras/`** folder inside for the material they share
+  (photographs, scans, supplements).
+- **One file is one Book.** Two PDFs make two Books; a book kept in two formats (an epub and a PDF) or the
+  parts of one thing (a model's manual and instructions) are made into one Book from the workbench front page.
+- A folder named `Pictures`, `Models` or `Extras` holds Images or extra files, not Books, unless a row in
+  `Catalogue.csv` says otherwise (see *Folder archives*).
+- **Magazines:** one PDF is one issue, a volume is a `Vol NN` folder, supplements go in `Vol NN/Extras`. The issue
+  number, volume and date are read from the file name (`Title - Vol 29 No 01`, `Title 202508`).
 
 ## Films
 
