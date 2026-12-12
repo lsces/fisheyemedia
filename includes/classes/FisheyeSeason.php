@@ -265,7 +265,7 @@ class FisheyeSeason extends FisheyeMediaImage {
 		$tmpFile = tempnam( sys_get_temp_dir(), 'fisheye_ep_frame_' );
 		@unlink( $tmpFile );
 		$tmpFile .= '.jpg';
-		shell_exec( 'timeout 60 '.escapeshellcmd( $ffmpeg ).' -nostdin -ss '.max( 0, $pSeconds ).' -i '.escapeshellarg( $root.$row['xkey_ext'] ).' -an -frames:v 1 -y '.escapeshellarg( $tmpFile ).' 2>&1' );
+		shell_exec( 'timeout 60 '.escapeshellcmd( $ffmpeg ).' -nostdin -ss '.max( 0, $pSeconds ).' -i '.escapeshellarg( $root.$row['xkey_ext'] ).' -an -frames:v 1 -vf '.escapeshellarg( 'scale=trunc(iw*sar/2)*2:ih,setsar=1' ).' -y '.escapeshellarg( $tmpFile ).' 2>&1' );
 		$ok = is_file( $tmpFile ) && filesize( $tmpFile ) > 1 && $this->setEpisodeThumbnail( $pXrefId, $tmpFile );
 		@unlink( $tmpFile );
 		return $ok;
