@@ -11,7 +11,7 @@
 		.extras-panel .extras-bar { text-align: right; padding: 2px 0 8px; margin-bottom: 8px; border-bottom: 1px solid rgba(128,128,128,.3); }
 		.extras-panel .extras-bar a { margin-left: 10px; }
 		.extras-panel .extras-tab-panel { padding-top: 8px; }
-		.extras-panel { display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 1000; margin: 4px 0 0; font-size: 14px; font-weight: normal; box-shadow: 0 6px 16px rgba(0,0,0,.3); }
+		.extras-panel { display: none; position: absolute; left: 0; right: 0; top: 100%; z-index: 450; margin: 4px 0 0; font-size: 14px; font-weight: normal; box-shadow: 0 6px 16px rgba(0,0,0,.3); }
 		.extras-panel.open { display: block; }
 	</style>
 	<button type="button" class="btn extras-toggle" id="extras-toggle" aria-expanded="false" aria-controls="extras-panel" data-url="{$smarty.const.FISHEYEMEDIA_PKG_URL}extras.php?content_id={$gContent->mContentId}&amp;fragment=1">{if $extrasCounts.featurettes}{tr}Featurettes{/tr} ({$extrasCounts.featurettes}){/if}{if $extrasCounts.extras || !$extrasCount}{if $extrasCounts.featurettes} {/if}{tr}Extras{/tr}{if $extrasCounts.extras} ({$extrasCounts.extras}){/if}{/if}</button>
@@ -26,7 +26,11 @@
 					loaded = true;
 					var request = new XMLHttpRequest();
 					request.open( 'GET', button.getAttribute( 'data-url' ) );
-					request.onload = function() { body.innerHTML = request.status === 200 ? request.responseText : '{tr}The list could not be loaded.{/tr}'; };
+					request.onload = function() {
+						body.innerHTML = request.status === 200 ? request.responseText : '{tr}The list could not be loaded.{/tr}';
+						// The links arrived after page load, so FancyZoom has not hooked them yet.
+						if( typeof prepZooms === 'function' ) { prepZooms(); }
+					};
 					request.onerror = function() { body.innerHTML = '{tr}The list could not be loaded.{/tr}'; };
 					request.send();
 				}
