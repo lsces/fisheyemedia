@@ -14,6 +14,14 @@
 	<div class="body">
 		{formfeedback error=$errors}
 
+		{if $fileMoveResult}
+			<div class="alert alert-success">
+				<p>{tr}The file was moved{/tr}: {$fileMoveResult.old|escape} &rarr; {$fileMoveResult.new|escape}</p>
+				{if $fileMoveResult.copies}<p>{tr}Other copies still have the old path and need moving by hand{/tr}:</p>
+				<ul>{foreach from=$fileMoveResult.copies item=copy}<li>{$copy|escape}</li>{/foreach}</ul>{/if}
+			</div>
+		{/if}
+
 		{if $plexResult}
 			<div class="alert alert-info">
 				{if $plexResult.items}
@@ -68,32 +76,46 @@
 				{/jstab}
 				{if $gContent->hasAdminPermission()}
 				{jstab title="{tr}Collections{/tr}"}
-					{legend legend="Galleries this film is shown in"}
-						<ul>
-							{foreach from=$filmGalleries key=galleryContentId item=galleryTitle}
-								<li>{$galleryTitle|escape} <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}edit_film.php?content_id={$gContent->mContentId}&amp;fRemoveFrom[{$galleryContentId}]=1" onclick="return confirm('{tr}Remove this film from{/tr} {$galleryTitle|escape:'javascript'}?')">{tr}remove{/tr}</a></li>
-							{/foreach}
-						</ul>
+					{legend legend="Folder"}
+						<p>{tr}This film is in{/tr}: <strong>{$homeFolder|escape}</strong></p>
 						<div class="form-group">
-							{formlabel label="Collection" for="collection"}
+							{formlabel label="Move to folder" for="collection"}
 							{forminput}
 								<select name="collection" id="collection" class="form-control">
-									{foreach from=$collectionChoices key=galleryContentId item=galleryTitle}
+									{foreach from=$moveChoices key=galleryContentId item=galleryTitle}
 										<option value="{$galleryContentId}">{$galleryTitle|escape}</option>
 									{/foreach}
 								</select>
-								<input type="submit" class="btn btn-default" name="fMoveTo" value="{tr}Move to this collection{/tr}" />
-								<input type="submit" class="btn btn-default" name="fAddTo" value="{tr}Also show in it{/tr}" />
-								{formhelp note="Move takes the film out of the other Films galleries, so only this collection shows it. Only which galleries show the film changes - the file on disk is not touched."}
+								{formhelp note="The film's file, or its own folder with the extras if it has one, is moved into a folder of that name under Films, and the film is shown in that collection instead of this one. You are shown what will happen first."}
 							{/forminput}
 						</div>
 						<div class="form-group">
-							{formlabel label="New collection" for="new_collection"}
+							{formlabel label="or a new folder" for="new_collection"}
 							{forminput}
 								<input type="text" class="form-control" name="new_collection" id="new_collection" value="" />
-								<label><input type="checkbox" name="new_collection_move" value="y" checked="checked" /> {tr}move this film into it{/tr}</label>
-								<input type="submit" class="btn btn-default" name="fNewCollection" value="{tr}Create collection{/tr}" />
-								{formhelp note="Makes a collection under Films with that name (or uses the one already there), then puts this film in it."}
+								<input type="submit" class="btn btn-default" name="fMoveFolder" value="{tr}Move to folder{/tr}" />
+								{formhelp note="A name here is used instead of the list: the folder and the collection are made if they are not there yet."}
+							{/forminput}
+						</div>
+					{/legend}
+					{legend legend="Also listed in"}
+						{if $alsoListed}
+						<ul>
+							{foreach from=$alsoListed key=galleryContentId item=galleryTitle}
+								<li>{$galleryTitle|escape} <a href="{$smarty.const.FISHEYEMEDIA_PKG_URL}edit_film.php?content_id={$gContent->mContentId}&amp;fRemoveFrom[{$galleryContentId}]=1" onclick="return confirm('{tr}Stop listing this film in{/tr} {$galleryTitle|escape:javascript}?');">{tr}Remove{/tr}</a></li>
+							{/foreach}
+						</ul>
+						{/if}
+						<div class="form-group">
+							{formlabel label="Also list in" for="also_collection"}
+							{forminput}
+								<select name="also_collection" id="also_collection" class="form-control">
+									{foreach from=$alsoChoices key=galleryContentId item=galleryTitle}
+										<option value="{$galleryContentId}">{$galleryTitle|escape}</option>
+									{/foreach}
+								</select>
+								<input type="submit" class="btn btn-default" name="fAddTo" value="{tr}Also list in it{/tr}" />
+								{formhelp note="Another collection that shows the film as well, such as Documentaries for a music film. Only the listing changes; the file stays where it is."}
 							{/forminput}
 						</div>
 					{/legend}

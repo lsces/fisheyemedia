@@ -466,6 +466,196 @@ class FisheyeFilm extends FisheyeMediaImage {
 	}
 
 	/**
+	 * Where this film's file sits, read from its stored path. A film is one of four shapes under Films/:
+	 * a bare file (Films/Name.mp4), a file in a collection folder (Films/Coll/Name.mp4), a film in a folder of its own, for the extras beside it
+	 * (Films/Name/Name.mp4 with Name/Featurettes/), or such a folder inside a collection folder (Films/Coll/Name/Name.mp4). A folder is a film's own when it is
+	 * named for the file.
+	 *
+	 * @return array{collection:string,own_folder:bool,base:string,unit:string}|null  the collection folder ('' for none), whether the film has a folder
+	 *         of its own, the file's name, and the path (relative to the storage root) of what moves: the file, or the film's own folder. Null if it is none of the four.
+	 */
+	public function getFileLayout(): ?array {
+		$old = $this->getStoredFilePath();
+		if( $old === null || !preg_match( '#^Films/(?:([^/]+)/)?(?:([^/]+)/)?([^/]+)$#', $old, $m ) ) {
+			return null;
+		}
+		[ , $a, $b, $base ] = $m + [ '', '', '', '' ];
+		$stem = pathinfo( $base, PATHINFO_FILENAME );
+		if( $a === '' ) {
+			return [ 'collection' => '', 'own_folder' => false, 'base' => $base, 'unit' => $old ];
+		}
+		if( $b === '' ) {
+			return $a === $stem ? [ 'collection' => '', 'own_folder' => true, 'base' => $base, 'unit' => 'Films/'.$a ] : [ 'collection' => $a, 'own_folder' => false, 'base' => $base, 'unit' => $old ];
+		}
+		return $b === $stem ? [ 'collection' => $a, 'own_folder' => true, 'base' => $base, 'unit' => 'Films/'.$a.'/'.$b ] : null;
+	}
+
+	/**
+	 * What moving this film into a collection's folder would do, worked out and checked without changing anything. A film that is a bare file or sits
+	 * in a collection folder moves as the file, with the poster and subtitle files that share its name; a film in a folder of its own moves as that whole folder, extras and all.
+	 * Nothing is ever replaced.
+	 *
+	 * @param string $pFolder the folder under Films/ (a collection's name), '' for Films/ itself
+	 * @return array{ok:bool,error?:string,folder?:string,old?:string,new?:string,unit_old?:string,unit_new?:string,own_folder?:bool,mkdir?:bool,sidecars?:list<string>,copies?:list<string>}
+	 */
+	public function planFileMove( string $pFolder ): array {
+		global $gBitDb, $gBitSystem;
+		$folder = trim( $pFolder );
+		if( $folder !== '' && ( preg_match( '#[/\\\x00-\x1f]#', $folder ) || str_starts_with( $folder, '.' ) ) ) {
+			return [ 'ok' => false, 'error' => KernelTools::tra( 'A folder name cannot hold a slash or a control character, or start with a dot.' ) ];
+		}
+		$root = \Bitweaver\Liberty\mime_film_get_storage_root();
+		$old = $this->getStoredFilePath();
+		if( $root === '' || $old === null || !is_file( $root.$old ) ) {
+			return [ 'ok' => false, 'error' => KernelTools::tra( 'There is no file at the stored path, so there is nothing to move.' ) ];
+		}
+		$layout = $this->getFileLayout();
+		if( !$layout ) {
+			return [ 'ok' => false, 'error' => KernelTools::tra( 'The stored path is not one of the layouts that can be moved from here.' ) ];
+		}
+		$dirRel = 'Films/'.( $folder !== '' ? $folder.'/' : '' );
+		$unitOld = $layout['unit'];
+		$unitNew = $dirRel.basename( $unitOld );
+		$new = $layout['own_folder'] ? $unitNew.'/'.$layout['base'] : $unitNew;
+		if( $layout['collection'] === $folder ) {
+			return [ 'ok' => false, 'error' => KernelTools::tra( 'The film is already in that folder.' ) ];
+		}
+		if( str_starts_with( $unitNew, $unitOld.'/' ) ) {
+			return [ 'ok' => false, 'error' => KernelTools::tra( 'A folder cannot be moved into itself.' ) ];
+		}
+		if( file_exists( $root.$unitNew ) ) {
+			return [ 'ok' => false, 'error' => KernelTools::tra( 'There is already something at' ).' '.$unitNew ];
+		}
+		if( $gBitDb->getOne( "SELECT la.`content_id` FROM `".BIT_DB_PREFIX."liberty_files` lf INNER JOIN `".BIT_DB_PREFIX."liberty_attachments` la ON la.`foreign_id` = lf.`file_id`
+			 WHERE la.`attachment_plugin_guid` = 'mimefilm' AND lf.`file_name` = ?", [ $new ] ) ) {
+			return [ 'ok' => false, 'error' => KernelTools::tra( 'Another film already uses' ).' '.$new ];
+		}
+		$mkdir = $folder !== '' && !is_dir( $root.$dirRel );
+		if( !$mkdir && !is_dir( $root.$dirRel ) ) {
+			return [ 'ok' => false, 'error' => KernelTools::tra( 'The folder is missing.' ) ];
+		}
+		$destWritable = $mkdir ? $root.'Films' : $root.rtrim( $dirRel, '/' );
+		if( !is_writable( $destWritable ) || !is_writable( dirname( $root.$unitOld ) ) || ( $layout['own_folder'] && !is_writable( $root.$unitOld ) ) ) {
+			return [ 'ok' => false, 'error' => KernelTools::tra( 'The web server cannot write to the folders involved, so it cannot move the film.' ) ];
+		}
+		// the poster and subtitle files that go with a lone file, by its name; a film's own folder carries its files itself
+		$sidecars = [];
+		if( !$layout['own_folder'] ) {
+			$stem = pathinfo( $layout['base'], PATHINFO_FILENAME );
+			$srcDir = dirname( $root.$old ).'/';
+			foreach( scandir( $srcDir ) ?: [] as $f ) {
+				if( $f === $layout['base'] || !is_file( $srcDir.$f ) || !str_starts_with( $f, $stem ) ) {
+					continue;
+				}
+				if( preg_match( '/^(-(poster|fanart|thumb|banner|landscape|clearlogo|disc))?(\.[a-z]{2,3})?\.(srt|sub|idx|ass|ssa|nfo|jpg|jpeg|png)$/i', substr( $f, strlen( $stem ) ) ) ) {
+					if( file_exists( $root.$dirRel.$f ) ) {
+						return [ 'ok' => false, 'error' => KernelTools::tra( 'There is already a file called' ).' '.$f.' '.KernelTools::tra( 'in that folder.' ) ];
+					}
+					$sidecars[] = $f;
+				}
+			}
+		}
+		// other places that hold a copy of the Films folder: not moved, listed so they can be followed by hand
+		$copies = [];
+		foreach( preg_split( '/[\s,]+/', (string)$gBitSystem->getConfig( 'fisheyemedia_film_copy_roots', '' ), -1, PREG_SPLIT_NO_EMPTY ) ?: [] as $copyRoot ) {
+			$copyRoot = rtrim( $copyRoot, '/' ).'/';
+			if( file_exists( $copyRoot.$unitOld ) ) {
+				$copies[] = $copyRoot.$unitOld;
+			}
+		}
+		return [ 'ok' => true, 'folder' => $folder, 'old' => $old, 'new' => $new, 'unit_old' => $unitOld, 'unit_new' => $unitNew, 'own_folder' => $layout['own_folder'],
+			'mkdir' => $mkdir, 'sidecars' => $sidecars, 'copies' => $copies ];
+	}
+
+	/**
+	 * Carry out a planFileMove(): make the folder if it is not there, move the file (with its sidecars) or the film's own folder, then point the film at the new path
+	 * and, for a film with extras, read the featurettes again from the new place. Checked again first; if any step fails, what was moved is moved back and the
+	 * folder just made is removed. Which galleries show the film is not touched here - see setHomeGallery().
+	 *
+	 * @param array $pPlan from planFileMove()
+	 * @return array{ok:bool,error?:string,old?:string,new?:string,copies?:list<string>}
+	 */
+	public function moveFileTo( array $pPlan ): array {
+		$plan = $this->planFileMove( (string)( $pPlan['folder'] ?? '' ) );
+		if( !$plan['ok'] || $plan['new'] !== ( $pPlan['new'] ?? '' ) ) {
+			return [ 'ok' => false, 'error' => $plan['error'] ?? KernelTools::tra( 'The plan changed, so nothing was moved.' ) ];
+		}
+		$root = \Bitweaver\Liberty\mime_film_get_storage_root();
+		$destDir = $root.dirname( $plan['unit_new'] ).'/';
+		$srcDir = $root.dirname( $plan['unit_old'] ).'/';
+		$madeDir = false;
+		if( !is_dir( $destDir ) ) {
+			if( !@mkdir( $destDir, 0775 ) ) {
+				return [ 'ok' => false, 'error' => KernelTools::tra( 'The folder could not be made.' ) ];
+			}
+			$madeDir = true;
+		}
+		$pairs = [ [ $root.$plan['unit_old'], $root.$plan['unit_new'] ] ];
+		foreach( $plan['sidecars'] as $f ) {
+			$pairs[] = [ $srcDir.$f, $destDir.$f ];
+		}
+		$undo = function( array $pDone ) use ( $madeDir, $destDir ): void {
+			foreach( array_reverse( $pDone ) as [ $from, $to ] ) {
+				@rename( $to, $from );
+			}
+			if( $madeDir ) {
+				@rmdir( $destDir );
+			}
+		};
+		$done = [];
+		foreach( $pairs as [ $from, $to ] ) {
+			if( !@rename( $from, $to ) ) {
+				$undo( $done );
+				return [ 'ok' => false, 'error' => KernelTools::tra( 'The film could not be moved (nothing was changed):' ).' '.basename( $from ) ];
+			}
+			$done[] = [ $from, $to ];
+		}
+		$res = $this->relocateFile( $plan['new'] );
+		if( !$res['ok'] ) {
+			$undo( $done );
+			return [ 'ok' => false, 'error' => $res['error'] ?? KernelTools::tra( 'The stored path could not be changed (the film was put back).' ) ];
+		}
+		if( $plan['own_folder'] ) {
+			$this->registerFeaturettesFromDisk( $plan['new'] );
+		}
+		return [ 'ok' => true, 'old' => $plan['old'], 'new' => $plan['new'], 'copies' => $plan['copies'] ];
+	}
+
+	/**
+	 * The gallery of the film's home folder: the collection gallery named for the folder its file sits in, or the Films gallery for a film with no collection.
+	 *
+	 * @return int|null content_id, null when the layout is unknown or no gallery of that name exists
+	 */
+	public function getHomeGalleryId(): ?int {
+		$layout = $this->getFileLayout();
+		if( !$layout ) {
+			return null;
+		}
+		$choices = self::collectionChoices();
+		if( $layout['collection'] === '' ) {
+			return $choices ? (int)array_key_first( $choices ) : null;
+		}
+		$id = array_search( $layout['collection'], $choices, true );
+		return $id === false ? null : (int)$id;
+	}
+
+	/**
+	 * Show the film in its new home collection and take it out of the old one. Every other gallery that lists it (Documentaries, say) is left as it is.
+	 *
+	 * @param int      $pNewId content_id of the new home gallery
+	 * @param int|null $pOldId content_id of the home gallery before the move
+	 */
+	public function setHomeGallery( int $pNewId, ?int $pOldId ): array {
+		$res = $this->addToCollection( $pNewId );
+		if( $res['ok'] && $pOldId !== null && $pOldId !== $pNewId && isset( $this->getGalleries()[$pOldId] ) ) {
+			$old = new FisheyeGallery( null, $pOldId );
+			$old->load();
+			$old->removeItem( (int)$this->mContentId );
+		}
+		return $res;
+	}
+
+	/**
 	 * The galleries this film is a member of, by title.
 	 *
 	 * @return array<int,string>  gallery content_id => title
@@ -539,12 +729,12 @@ class FisheyeFilm extends FisheyeMediaImage {
 	}
 
 	/**
-	 * Show this film in a collection (or the Films gallery itself). With $pMove it is taken out of every other
-	 * Films or collection gallery it was in - membership only, the file on disk is not touched.
+	 * List this film in a collection (or the Films gallery itself), in addition to the galleries it is already in -
+	 * membership only, the file on disk is not touched. Moving the film to another folder is moveFileTo() with setHomeGallery().
 	 *
 	 * @return array{ok:bool, error?:string}
 	 */
-	public function addToCollection( int $pGalleryContentId, bool $pMove = false ): array {
+	public function addToCollection( int $pGalleryContentId ): array {
 		$choices = self::collectionChoices();
 		if( !isset( $choices[$pGalleryContentId] ) ) {
 			return [ 'ok' => false, 'error' => KernelTools::tra( 'That is not a Films collection.' ) ];
@@ -555,15 +745,6 @@ class FisheyeFilm extends FisheyeMediaImage {
 			$gallery->load();
 			if( !$gallery->addItem( (int)$this->mContentId ) ) {
 				return [ 'ok' => false, 'error' => KernelTools::tra( 'The film could not be added to that collection.' ) ];
-			}
-		}
-		if( $pMove ) {
-			foreach( array_keys( array_intersect_key( $mine, $choices ) ) as $otherId ) {
-				if( (int)$otherId !== $pGalleryContentId ) {
-					$other = new FisheyeGallery( null, (int)$otherId );
-					$other->load();
-					$other->removeItem( (int)$this->mContentId );
-				}
 			}
 		}
 		return [ 'ok' => true ];

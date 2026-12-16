@@ -638,6 +638,18 @@ no longer matches. The edit page has a **File** field (shown with a warning when
 `FisheyeFilm::relocateFile()`, which refuses a path that is empty, contains `..`, is not a real file under the storage root, or already belongs to
 another film, and otherwise updates the stored path only (title, credits and the rest are untouched). `getStoredFilePath()` reads the stored path.
 
+**A film's folder** is its collection: the folder under `Films/` its file sits in (`getFileLayout()` reads the stored path; the four layouts are a bare `Films/Name.mp4`, `Films/Coll/Name.mp4`,
+a film in a folder of its own for its extras `Films/Name/Name.mp4` with `Name/Featurettes/`, and that folder inside a collection; a folder is a film's own when it is named for the file). The collection
+gallery named for the folder is the film's home gallery (`getHomeGalleryId()`); any other gallery that lists the film (Documentaries for a music film) is a cross-listing and is changed only by
+`addToCollection()` / `removeFromCollection()`, never by a move. The edit page's Collections tab has a Folder section (**Move to folder**, an existing collection or a new name) and an Also listed in section.
+`planFileMove( $folder )` works out and checks a move, changing nothing: a lone file moves with the poster and subtitle files that share its name (`Name-poster.jpg`, `Name.srt`, `Name.en.srt`, `.nfo` ...),
+a film's own folder moves whole; the folder name may not hold a slash or control character or start with a dot; anything already at the target, or another film's path, is refused; the web server must be
+able to write the folders involved. `moveFileTo( $plan )` checks again, makes the folder, renames, calls `relocateFile()` and, for a film with extras, `registerFeaturettesFromDisk()` again so the
+featurette paths follow; if any step fails what was moved is put back and a folder just made is removed. `setHomeGallery( $new, $old )` then lists the film in the new home gallery and takes it out of the old one only.
+The page shows the plan and moves nothing until Yes. Only the disk of the machine serving the request is changed. The config entry `fisheyemedia_film_copy_roots` (admin settings, "Films: other copies")
+lists other places that hold a copy of the Films folder, as folders that contain `Films/` (spaces or commas between); after a move the page names the copies there that still have the old path, and never
+touches them.
+
 
 ## Books and the book pictures folder
 

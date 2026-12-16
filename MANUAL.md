@@ -109,6 +109,12 @@ A film is one video file named for the film. A film that has extras (trailers, b
 folder of its own with the same name, the extras beside it. A folder holding more than one film is a collection
 and becomes a gallery of its own; load collections before the films inside them.
 
+**A film's folder.** A film's collection is the folder it is in under `Films/`; the film's edit page (Collections tab) says which. **Move to folder** moves the film into another collection's folder, picked
+from the list or typed as a new name (the folder and the collection are then made). A film that is one file moves with the poster and subtitle files that share its name; a film kept in a folder of its own
+with its extras moves as that whole folder. The page lists what it would do and does nothing until you press Yes. Only this machine's copy is moved: if the site lists other copies of the Films folder in
+its settings, the page then names the ones that still have the old path. **Also listed in** adds the film to other collections as well, such as Documentaries for a music film; that changes the listing only,
+never the files, and the film's own folder cannot be removed from the list - move the film instead.
+
 ### TV shows
 
 ```

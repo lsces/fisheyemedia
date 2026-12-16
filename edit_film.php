@@ -40,18 +40,78 @@ $plexResultLabel = null;
 // Shown when $plexResult comes back empty - overridden per action below for the disk-based
 // Featurettes reload, which has nothing to do with Plex and shouldn't blame it for an empty result.
 $plexResultEmptyLabel = KernelTools::tra( 'No matching Plex entry found for this file.' );
+$fileMoveResult = null;
 if( !empty( $_REQUEST['fCancel'] ) ) {
 	KernelTools::bit_redirect( $gContent->getDisplayUrl() );
-} elseif( $gContent->hasAdminPermission() && ( !empty( $_REQUEST['fMoveTo'] ) || !empty( $_REQUEST['fAddTo'] ) || !empty( $_REQUEST['fRemoveFrom'] ) || !empty( $_REQUEST['fNewCollection'] ) ) ) {
-	// Collections are membership only - which galleries show this film. The file on disk is never moved.
-	$collectionResult = [ 'ok' => true ];
-	if( !empty( $_REQUEST['fNewCollection'] ) ) {
-		$made = FisheyeFilm::createCollection( htmlspecialchars_decode( (string)( $_REQUEST['new_collection'] ?? '' ), ENT_NOQUOTES ) );
-		$collectionResult = $made['ok'] ? $gContent->addToCollection( $made['content_id'], !empty( $_REQUEST['new_collection_move'] ) ) : $made;
-	} elseif( !empty( $_REQUEST['fRemoveFrom'] ) ) {
-		$collectionResult = $gContent->removeFromCollection( (int)key( (array)$_REQUEST['fRemoveFrom'] ) );
+} elseif( $gContent->hasAdminPermission() && !empty( $_REQUEST['fMoveFolder'] ) ) {
+	// The film's folder: move its file (or its own folder, extras and all) into a collection's folder and show the film in that collection instead of the one it left.
+	// What would change is shown first and only Yes does it.
+	$choices = FisheyeFilm::collectionChoices();
+	$newTitle = trim( htmlspecialchars_decode( (string)( $_REQUEST['new_collection'] ?? '' ), ENT_NOQUOTES ) );
+	$targetId = $newTitle !== '' ? array_search( $newTitle, $choices, true ) : (int)( $_REQUEST['collection'] ?? 0 );
+	$title = $newTitle !== '' ? $newTitle : (string)( $choices[$targetId] ?? '' );
+	if( $title === '' ) {
+		$gContent->mErrors['collection'] = KernelTools::tra( 'Choose a folder, or give a new one a name.' );
+		$gContent->load();
 	} else {
-		$collectionResult = $gContent->addToCollection( (int)( $_REQUEST['collection'] ?? 0 ), !empty( $_REQUEST['fMoveTo'] ) );
+		// the Films gallery itself is the Films/ folder; any other collection is the folder of its name
+		$folder = ( $targetId !== false && $targetId === array_key_first( $choices ) ) ? '' : $title;
+		$filePlan = $gContent->planFileMove( $folder );
+		if( !$filePlan['ok'] ) {
+			$gContent->mErrors['collection'] = $filePlan['error'];
+			$gContent->load();
+		} elseif( empty( $_REQUEST['confirm'] ) ) {
+			$lines = [ htmlspecialchars( $filePlan['unit_old'] ).' &rarr; '.htmlspecialchars( $filePlan['unit_new'] ).( $filePlan['own_folder'] ? ' ('.KernelTools::tra( 'the film\'s own folder, extras and all' ).')' : '' ) ];
+			if( $filePlan['mkdir'] ) {
+				$lines[] = KernelTools::tra( 'The folder' ).' <strong>'.htmlspecialchars( 'Films/'.$filePlan['folder'] ).'</strong> '.KernelTools::tra( 'is made first.' );
+			}
+			if( $targetId === false ) {
+				$lines[] = KernelTools::tra( 'A new collection called' ).' <strong>'.htmlspecialchars( $newTitle ).'</strong> '.KernelTools::tra( 'is made under Films.' );
+			}
+			foreach( $filePlan['sidecars'] as $side ) {
+				$lines[] = KernelTools::tra( 'Moves with it' ).': '.htmlspecialchars( $side );
+			}
+			foreach( $filePlan['copies'] as $copy ) {
+				$lines[] = KernelTools::tra( 'Not moved, keeps the old path' ).': '.htmlspecialchars( $copy );
+			}
+			$gBitSystem->confirmDialog( [ 'content_id' => $gContent->mContentId, 'collection' => (int)$targetId, 'new_collection' => htmlspecialchars( $newTitle ), 'fMoveFolder' => 1 ], [
+				'warning' => KernelTools::tra( 'Move' ).' '.htmlspecialchars( $gContent->getTitle() ).' '.KernelTools::tra( 'into' ).' '.htmlspecialchars( $title ).'?',
+				'confirm_item' => '<ul><li>'.implode( '</li><li>', $lines ).'</li></ul>',
+				'error' => KernelTools::tra( 'The files are moved on this machine\'s disk now.' ),
+			] );
+		} else {
+			$oldHome = $gContent->getHomeGalleryId();
+			if( $targetId === false ) {
+				$made = FisheyeFilm::createCollection( $newTitle );
+				$targetId = $made['ok'] ? (int)$made['content_id'] : false;
+				if( !$made['ok'] ) {
+					$gContent->mErrors['collection'] = $made['error'];
+				}
+			}
+			if( empty( $gContent->mErrors ) && $targetId !== false ) {
+				$moved = $gContent->moveFileTo( $filePlan );
+				if( !$moved['ok'] ) {
+					$gContent->mErrors['collection'] = $moved['error'];
+				} else {
+					$fileMoveResult = $moved;
+					$collectionResult = $gContent->setHomeGallery( (int)$targetId, $oldHome );
+					if( !$collectionResult['ok'] ) {
+						$gContent->mErrors['collection'] = $collectionResult['error'];
+					}
+				}
+			}
+			$gContent->load();
+		}
+	}
+} elseif( $gContent->hasAdminPermission() && ( !empty( $_REQUEST['fAddTo'] ) || !empty( $_REQUEST['fRemoveFrom'] ) ) ) {
+	// Other galleries that list the film (Documentaries, say) - membership only. Its home folder's gallery follows the file and is changed by moving it.
+	if( !empty( $_REQUEST['fRemoveFrom'] ) ) {
+		$removeId = (int)key( (array)$_REQUEST['fRemoveFrom'] );
+		$collectionResult = $removeId === $gContent->getHomeGalleryId()
+			? [ 'ok' => false, 'error' => KernelTools::tra( 'That is the film\'s own folder. Move the film to another folder to change it.' ) ]
+			: $gContent->removeFromCollection( $removeId );
+	} else {
+		$collectionResult = $gContent->addToCollection( (int)( $_REQUEST['also_collection'] ?? 0 ) );
 	}
 	if( !$collectionResult['ok'] ) {
 		$gContent->mErrors['collection'] = $collectionResult['error'];
@@ -126,11 +186,18 @@ $gContent->loadXrefInfo();
 $gBitSmarty->assign( 'gXrefInfo', $gContent->mXrefInfo );
 $gBitSmarty->assign( 'gContent', $gContent );
 $gBitSmarty->assign( 'plexResult', $plexResult );
+$gBitSmarty->assign( 'fileMoveResult', $fileMoveResult );
 $gBitSmarty->assign( 'plexResultLabel', $plexResultLabel );
 $gBitSmarty->assign( 'plexResultEmptyLabel', $plexResultEmptyLabel );
 
-$gBitSmarty->assign( 'filmGalleries', $gContent->getGalleries() );
-$gBitSmarty->assign( 'collectionChoices', FisheyeFilm::collectionChoices() );
+$allCollections = FisheyeFilm::collectionChoices();
+$homeGalleryId = $gContent->getHomeGalleryId();
+$filmGalleries = $gContent->getGalleries();
+$gBitSmarty->assign( 'homeGalleryId', $homeGalleryId );
+$gBitSmarty->assign( 'homeFolder', 'Films'.( ( $gContent->getFileLayout()['collection'] ?? '' ) !== '' ? '/'.$gContent->getFileLayout()['collection'] : '' ) );
+$gBitSmarty->assign( 'moveChoices', array_diff_key( $allCollections, [ (int)$homeGalleryId => 1 ] ) );
+$gBitSmarty->assign( 'alsoListed', array_diff_key( $filmGalleries, [ (int)$homeGalleryId => 1 ] ) );
+$gBitSmarty->assign( 'alsoChoices', array_diff_key( $allCollections, $filmGalleries ) );
 $storedFilePath = $gContent->getStoredFilePath();
 $gBitSmarty->assign( 'storedFilePath', $storedFilePath );
 $gBitSmarty->assign( 'storedFileExists', $storedFilePath !== null && is_file( \Bitweaver\Liberty\mime_film_get_storage_root().$storedFilePath ) );

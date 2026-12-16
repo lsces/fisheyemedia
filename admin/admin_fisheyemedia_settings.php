@@ -77,6 +77,10 @@ $formFisheyeMediaGeneral = [
 		'label' => 'Film people: billing depth',
 		'note' => 'The film people pass offers a contact for a person billed among the first this-many stars of at least one film (and always for directors and writers). Further down the cast stays as a plain-text credit - though it still links on its own when the name matches an existing contact. Default 10.',
 	],
+	"fisheyemedia_film_copy_roots" => [
+		'label' => 'Films: other copies',
+		'note' => 'Other places that hold a copy of the Films folder, as folders that contain Films/ (for example a backup disk), separated by spaces or commas. After a film\'s file is moved into a collection folder, the page lists the copies there that still have it at the old path. They are never changed here.'
+	],
 	"fisheyemedia_cover_site" => [
 		'label' => 'Book covers: source site',
 		'note' => 'Address of another bitweaver site whose gallery holds book cover pictures titled by ISBN-13, e.g. https://example.org (no trailing slash). Fills in the "Book Covers from a Gallery" page.',
