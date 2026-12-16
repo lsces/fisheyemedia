@@ -36,11 +36,13 @@ $feedback = [];
 // delete the gallery with everything in it: fisheye's own delete removes only the links and leaves the items behind. A top-level gallery (an archive's root, the
 // Library) is not deleted here, and only an administrator may.
 $parentIds = FisheyeManagedGallery::parentGalleryIds( $gContent );
-$canDelete = !empty( $parentIds ) && $gContent->hasUserPermission( 'p_fisheye_admin' );
+$canDelete = !empty( $parentIds ) && $gContent->hasUserPermission( 'p_fisheye_admin' ) && !FisheyeGallery::structuralIn( [ (int)$gContent->mContentId ] );
 if( !empty( $_REQUEST['delete'] ) ) {
 	$gContent->hasUserPermission( 'p_fisheye_admin', true );
 	if( empty( $parentIds ) ) {
 		$feedback['error'][] = KernelTools::tra( 'A top-level gallery cannot be deleted from here.' );
+	} elseif( FisheyeGallery::structuralIn( FisheyeManagedGallery::deletePlan( $gContent )['galleries'] ) ) {
+		$feedback['error'][] = KernelTools::tra( 'This gallery, or one below it, is part of the site structure and cannot be deleted.' );
 	} elseif( empty( $_REQUEST['cancel'] ) ) {
 		if( empty( $_REQUEST['confirm'] ) ) {
 			$plan = FisheyeManagedGallery::deletePlan( $gContent );
