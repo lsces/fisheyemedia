@@ -27,42 +27,17 @@ class FisheyeManagedGallery {
 	 * @return array<int,array{title:string,gallery_id:int,parents:list<int>,children:list<int>}>
 	 */
 	private static function tree(): array {
-		global $gBitDb;
-		$nodes = [];
-		foreach( $gBitDb->getAll(
-			"SELECT lc.`content_id`, lc.`title`, g.`gallery_id` FROM `".BIT_DB_PREFIX."liberty_content` lc
-			 JOIN `".BIT_DB_PREFIX."fisheye_gallery` g ON g.`content_id` = lc.`content_id`" ) ?: [] as $row ) {
-			$nodes[(int)$row['content_id']] = [ 'title' => (string)$row['title'], 'gallery_id' => (int)$row['gallery_id'], 'parents' => [], 'children' => [] ];
-		}
-		foreach( $gBitDb->getAll( "SELECT `gallery_content_id` AS p, `item_content_id` AS c FROM `".BIT_DB_PREFIX."fisheye_gallery_image_map`" ) ?: [] as $edge ) {
-			$p = (int)$edge['p'];
-			$c = (int)$edge['c'];
-			if( isset( $nodes[$p], $nodes[$c] ) ) {
-				$nodes[$p]['children'][] = $c;
-				$nodes[$c]['parents'][] = $p;
-			}
-		}
-		return $nodes;
+		return FisheyeGallery::galleryTree();
 	}
 
 	/** @return list<int> the content ids of everything below a gallery (its sub-galleries, their sub-galleries ...) */
 	private static function below( array $pNodes, int $pContentId ): array {
-		$seen = [];
-		$queue = $pNodes[$pContentId]['children'] ?? [];
-		while( $queue ) {
-			$id = array_shift( $queue );
-			if( !isset( $seen[$id] ) ) {
-				$seen[$id] = true;
-				array_push( $queue, ...( $pNodes[$id]['children'] ?? [] ) );
-			}
-		}
-		return array_keys( $seen );
+		return FisheyeGallery::galleriesBelow( $pNodes, $pContentId );
 	}
 
 	/** @return list<int> the gallery_id of each gallery this one is filed in (none for a top-level gallery); FisheyeBase::getParentGalleries() also returns previous/next links in the same array */
 	public static function parentGalleryIds( FisheyeGallery $pGallery ): array {
-		global $gBitDb;
-		return array_map( 'intval', $gBitDb->getCol( "SELECT g.`gallery_id` FROM `".BIT_DB_PREFIX."fisheye_gallery_image_map` m JOIN `".BIT_DB_PREFIX."fisheye_gallery` g ON g.`content_id` = m.`gallery_content_id` WHERE m.`item_content_id` = ? ORDER BY g.`gallery_id`", [ (int)$pGallery->mContentId ] ) ?: [] );
+		return $pGallery->getParentGalleryIds();
 	}
 
 	/**
@@ -74,63 +49,26 @@ class FisheyeManagedGallery {
 	 */
 	public static function deletePlan( FisheyeGallery $pGallery ): array {
 		global $gBitDb;
-		$nodes = self::tree();
-		$me = (int)$pGallery->mContentId;
-		$below = self::below( $nodes, $me );
-		$galleries = array_merge( [ $me ], $below );
+		$plan = FisheyeGallery::deletePlan( [ (int)$pGallery->mContentId ] );
 		$in = fn( array $pIds ) => implode( ',', array_fill( 0, count( $pIds ), '?' ) );
-		$items = array_values( array_diff( array_map( 'intval', $gBitDb->getCol( "SELECT DISTINCT `item_content_id` FROM `".BIT_DB_PREFIX."fisheye_gallery_image_map` WHERE `gallery_content_id` IN ( ".$in( $galleries )." )", $galleries ) ?: [] ), $galleries ) );
-		$kept = [];
-		if( $items ) {
-			$kept = array_map( 'intval', $gBitDb->getCol( "SELECT DISTINCT `item_content_id` FROM `".BIT_DB_PREFIX."fisheye_gallery_image_map` WHERE `item_content_id` IN ( ".$in( $items )." ) AND `gallery_content_id` NOT IN ( ".$in( $galleries )." )", array_merge( $items, $galleries ) ) ?: [] );
-		}
-		$items = array_values( array_diff( $items, $kept ) );
-		$documents = [];
-		if( $items ) {
-			$linked = array_map( 'intval', $gBitDb->getCol( "SELECT DISTINCT `xref` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` IN ( ".$in( $items )." ) AND `item` = 'ebook' AND `end_date` IS NULL AND `xref` > 0", $items ) ?: [] );
-			$linked = array_values( array_diff( $linked, $items ) );
+		if( $plan['items'] ) {
+			$linked = array_map( 'intval', $gBitDb->getCol( "SELECT DISTINCT `xref` FROM `".BIT_DB_PREFIX."liberty_xref` WHERE `content_id` IN ( ".$in( $plan['items'] )." ) AND `item` = 'ebook' AND `end_date` IS NULL AND `xref` > 0", $plan['items'] ) ?: [] );
+			$linked = array_values( array_diff( $linked, $plan['items'] ) );
 			if( $linked ) {
 				$filed = array_map( 'intval', $gBitDb->getCol( "SELECT DISTINCT `item_content_id` FROM `".BIT_DB_PREFIX."fisheye_gallery_image_map` WHERE `item_content_id` IN ( ".$in( $linked )." )", $linked ) ?: [] );
-				$documents = array_values( array_diff( $linked, $filed ) );
+				$plan['documents'] = array_values( array_diff( $linked, $filed ) );
 			}
 		}
-		return [ 'galleries' => array_merge( array_reverse( $below ), [ $me ] ), 'items' => $items, 'documents' => $documents, 'kept' => $kept ];
+		return $plan;
 	}
 
 	/**
-	 * Delete a gallery with everything in it, as deletePlan() lists it: items first, then the galleries from the deepest up. Each is expunged in its own right, so
-	 * its rows, thumbnails and search entries go with it. Stops nothing on one failure: what could not be deleted is reported.
+	 * Delete a gallery with everything in it, as deletePlan() lists it (see FisheyeGallery::deleteTree()).
 	 *
 	 * @return array{galleries:int,items:int,errors:list<string>}
 	 */
 	public static function deleteTree( FisheyeGallery $pGallery ): array {
-		set_time_limit( 0 );
-		$plan = self::deletePlan( $pGallery );
-		$out = [ 'galleries' => 0, 'items' => 0, 'errors' => [] ];
-		global $gBitDb;
-		foreach( array_merge( $plan['items'], $plan['documents'] ) as $contentId ) {
-			if( !$gBitDb->getOne( "SELECT COUNT(*) FROM `".BIT_DB_PREFIX."liberty_content` WHERE `content_id` = ?", [ $contentId ] ) ) {
-				continue;   // already gone: a project Book takes its file items with it
-			}
-			$item = \Bitweaver\Liberty\LibertyBase::getLibertyObject( $contentId );
-			if( !$item || !$item->load() && !$item->isValid() ) {
-				$out['errors'][] = 'Item '.$contentId.' could not be loaded.';
-				continue;
-			}
-			if( $item->expunge() ) {
-				$out['items']++;
-			} else {
-				$out['errors'][] = 'Item '.$contentId.': '.implode( '; ', array_map( 'strval', array_values( $item->mErrors ) ) );
-			}
-		}
-		foreach( $plan['galleries'] as $contentId ) {
-			$gallery = FisheyeGallery::lookup( [ 'content_id' => $contentId ] );
-			if( $gallery && $gallery->isValid() ) {
-				$gallery->expunge();
-				$out['galleries']++;
-			}
-		}
-		return $out;
+		return FisheyeGallery::deleteTree( self::deletePlan( $pGallery ) );
 	}
 
 	/**

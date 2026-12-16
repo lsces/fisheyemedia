@@ -546,11 +546,6 @@ can, an external player or a download prompt otherwise).
 - Season-level Plex metadata reload - deliberately not built; Plex has nothing at that level.
 - Season/Program/featurette reloads still delete-and-rebuild their xrefs rather than reconciling the
   way albums and films do.
-- **Deleting a music gallery doesn't delete its albums.** fisheye's `FisheyeGallery::expunge()`
-  only expunges nested *galleries*; plain items (albums, videos) are just unlinked and left
-  orphaned - and an orphaned album still blocks `load_album.php` from offering its folder again. A
-  `FisheyeMediaGallery::expunge()` override plus its own delete page (the way `FisheyeProgram` and
-  `edit_program.php` already handle a TV show) is the planned fix.
 - An album with a video disc - the videos would become a film gallery linked to the album, the way
   an artist's `Videos/` already works; not built.
 - Discogs as an image source - the `discogs` item is only an external link today.
@@ -978,9 +973,9 @@ A sheet is produced from an indexer's spreadsheet by a one-off script (the sprea
 
 **Deleting.** `edit_gallery.php?gallery_id=&delete=1` (administrator; refused for a top-level gallery): `FisheyeManagedGallery::deletePlan()` lists the gallery, the galleries below it, the
 items in them that are in no gallery outside the tree, and the file items of project Books; `deleteTree()` expunges the items, then the galleries from the deepest up, and skips an item already gone.
-(`FisheyeGallery::expunge()` itself removes only the links and the sub-galleries; its recursive-delete option is not implemented.) `FisheyeBook::expunge()` also expunges the file items of a
+(The plan and the delete themselves are `FisheyeGallery::deletePlan()` and `deleteTree()` in fisheye, which the gallery delete on fisheye's `edit.php` and Image Order's batch Delete use as well; `FisheyeGallery::expunge()` on its own still removes only the links and the sub-galleries.) `FisheyeBook::expunge()` also expunges the file items of a
 project Book (`projectDocuments()`: the `ebook` rows' items that are in no gallery and listed by no other Book); a Book without the `docs_project_folder` preference takes nothing along.
-`FisheyeManagedGallery::parentGalleryIds()` is the reliable list of parents (`FisheyeBase::getParentGalleries()` also returns previous/next links in the same array).
+`FisheyeGallery::getParentGalleryIds()` (`FisheyeManagedGallery::parentGalleryIds()` calls it) is the reliable list of parents (`FisheyeBase::getParentGalleries()` also returns previous/next links in the same array).
 
 **Descriptions.** A PDF's description is `mime_pdf_summary()` (liberty): the first 400 characters of its text with any line of 12 or more characters that occurs at least five times and on at least a
 fifth of the pages removed first (`mime_pdf_drop_running_lines()`), so a watermark or running header is not the description. Books whose description was made before this keep it until reloaded
