@@ -20,7 +20,7 @@
 		{if $gContent->hasUpdatePermission() && !$isHistory && $gBitUser->hasPermission( 'p_fisheye_upload' ) && $gContent->supportsAddImage() && $gContent->hasPicturesGallery()}
 			<a title="{tr}Move to pictures{/tr}" href="{$smarty.const.FISHEYEMEDIA_PKG_URL}move_to_pictures.php?content_id={$gContent->mContentId}&amp;xref_id={$xrefInfo.xref_id}" onclick="return confirm('{tr}Move this image to the pictures folder?{/tr}');">{biticon ipackage="icons" iname="go-next" iexplain="Move to pictures"}</a>
 		{/if}
-		{if $gContent->hasUpdatePermission() && !$isHistory && $xrefInfo.multiple neq -1}
+		{if $gContent->hasUpdatePermission() && !$isHistory && !$xrefInfo.item_readonly}
 			{smartlink ititle="Edit" ipackage="liberty" ifile="edit_xref.php" biticon="edit" content_id=$gContent->mInfo.content_id xref_id=$xrefInfo.xref_id}
 		{/if}
 		{if $gContent->hasUpdatePermission() && !$xrefProtected|default:false}
