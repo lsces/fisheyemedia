@@ -1,4 +1,4 @@
-{* Fields for adding a book's ISBN (the add page; the edit page has its own form beside this): the number, either form, and a note saying which edition it is. FisheyeBook::storeXref() checks the number and stores the ISBN-13 and the ISBN-10. $xid prefixes the element ids so several item forms can sit on one page. *}
+{* Fields for adding a book's ISBN: the number, either form, and a note saying which edition it is. FisheyeBook::storeXref() checks the number and stores the ISBN-13 and the ISBN-10. $xid prefixes the element ids so several item forms can sit on one page. *}
 {strip}
 {assign var=xid value=$xid|default:''}
 <div class="form-group">

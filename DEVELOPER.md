@@ -228,7 +228,7 @@ exists.
 
 - **Methods** on `FisheyeMediaTrait` (so every media class has them): `getExtraImagePath()` (where
   a content object's extra images live - each type overrides it), `supportsAddImage()` (true when
-  that path resolves), `getAddImageUrl()`, `addImageXrefFile()` (store an upload as a new `image`
+  that path resolves), `getAddImageUrl()`, `addXrefFile()` (store an upload as a new `image`
   row) and `canGrabVideoFrame()` (false by default; Season/Program switch it on).
 - **Pages**: `view_extra_image.php` streams one `image` row's file, or an `episode`/`featurette`
   row's thumbnail, by `xref_id` only, behind the owning content's own view permission;
@@ -513,7 +513,7 @@ Each content class implements these against its own image storage location (`get
 and its own understanding of which `item` values apply — the controller just calls them
 generically if they exist.
 
-**`FisheyeMediaTrait::addImageXrefFile( $pTmpPath, $pOriginalName )` is a related but separate
+**`FisheyeMediaTrait::addXrefFile( $pTmpPath, $pOriginalName )` is a related but separate
 mechanism** — not one of `edit_xref.php`'s three hooks (it *creates* a new row rather than acting
 on an existing one), called instead from this package's `add_image_xref.php`, the page the
 view pages' own Add Image links go to (the Images tab's own Add uses the same method through liberty's

@@ -246,7 +246,7 @@ trait FisheyeMediaTrait {
 	// fisheye's FisheyeBase.
 
 	/**
-	 * Whether addImageXrefFile() below actually does anything for this content type - a real
+	 * Whether addXrefFile() below actually does anything for this content type - a real
 	 * method call, callable from a template (`{if $gContent->supportsAddImage()}`, templates/
 	 * xref/view_images_group.tpl), unlike a bare `method_exists(...)` call, which Smarty here
 	 * rejects as an unknown modifier (found live - "unknown modifier 'method_exists'").
@@ -588,7 +588,7 @@ trait FisheyeMediaTrait {
 	 *                       xref row's own xkey_ext shape) - null if this content type has no
 	 *                       image storage location, or the move itself failed
 	 */
-	public function addImageXrefFile( string $pTmpPath, string $pOriginalName ): ?string {
+	public function addXrefFile( string $pTmpPath, string $pOriginalName ): ?string {
 		$sub = $this->imageSubfolder();
 		$imagesDir = $this->getExtraImagePath( $sub );
 		if( empty( $imagesDir ) ) {

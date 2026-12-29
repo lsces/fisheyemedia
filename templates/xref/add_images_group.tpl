@@ -2,7 +2,7 @@
    'images' for fisheyefilm/fisheyeseason/fisheyeprogram/fisheyealbum) - the generic
    add_xref.tpl has no file upload at all, so this replaces it with a real file field, posting
    back to the same add_xref.php (fAddXref) rather than a separate script - add_xref.php's own
-   fAddXref handler already checks for an uploaded file via addImageXrefFile() when the content
+   fAddXref handler already checks for an uploaded file via addXrefFile() when the content
    class supports it. *}
 {strip}
 <div class="edit liberty">

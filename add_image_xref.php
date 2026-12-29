@@ -4,7 +4,7 @@
  * (templates/xref/view_images_group.tpl) - the generic add_xref.php/add_xref.tpl flow has no
  * file upload at all, so adding a new image previously meant creating a bare row via that
  * generic form, then separately going to edit it to attach a file. One step instead of two: upload straight into a new row, via
- * addImageXrefFile() (FisheyeBase, shared by Film/Season/Program alike).
+ * addXrefFile() (FisheyeBase, shared by Film/Season/Program alike).
  *
  * @package fisheyemedia
  * @subpackage functions
@@ -30,7 +30,7 @@ $errors = [];
 if( !empty( $_REQUEST['fCancel'] ) ) {
 	KernelTools::bit_redirect( $gContent->getEditUrl() );
 } elseif( !empty( $_REQUEST['fAddImage'] ) ) {
-	if( !method_exists( $gContent, 'addImageXrefFile' ) ) {
+	if( !method_exists( $gContent, 'addXrefFile' ) ) {
 		$errors[] = KernelTools::tra( 'This content type does not support adding images directly.' );
 	} else {
 		$uploadedFile = null;
@@ -43,7 +43,7 @@ if( !empty( $_REQUEST['fCancel'] ) ) {
 		if( !$uploadedFile ) {
 			$errors[] = KernelTools::tra( 'Choose an image file to upload.' );
 		} else {
-			$relativePath = $gContent->addImageXrefFile( $uploadedFile['tmp_name'], $uploadedFile['name'] );
+			$relativePath = $gContent->addXrefFile( $uploadedFile['tmp_name'], $uploadedFile['name'] );
 			if( !$relativePath ) {
 				$errors[] = KernelTools::tra( 'Could not save the uploaded image.' );
 			} else {
